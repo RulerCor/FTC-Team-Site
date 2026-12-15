@@ -1,0 +1,119 @@
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { z } from 'zod';
+
+export const oidcConfig = z.strictObject({
+  id: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,39}$/)
+    .refine((v) => v !== 'github' && v !== 'demo'),
+  label: z.string().trim().min(1).max(48),
+  issuer: z.url({ protocol: /^https$/ }),
+  clientId: z.string().min(1),
+  clientSecret: z.string().min(1),
+  clientAuth: z.enum(['client_secret_basic', 'client_secret_post']).optional(),
+});
+export type OidcConfig = z.infer<typeof oidcConfig>;
+const bootstrap = z.strictObject({
+  provider: z.string().min(1),
+  subject: z.string().min(1).max(300),
+  label: z.string().min(1).max(80),
+});
+export interface Settings {
+  mode: 'production' | 'demo' | 'test' | 'development';
+  database: string;
+  host: string;
+  port: number;
+  apiOrigin: string;
+  webOrigin?: string;
+  features: { seasons: boolean; members: boolean; resources: boolean };
+  github?: { clientId: string; clientSecret: string };
+  oidc: OidcConfig[];
+  owners: z.infer<typeof bootstrap>[];
+  ledger?: string;
+}
+function parseJson<T>(key: string, schema: z.ZodType<T>): T {
+  try {
+    return schema.parse(JSON.parse(process.env[key] || '[]'));
+  } catch {
+    throw new Error(`${key} 配置格式无效，请检查 .env.example`);
+  }
+}
+function origin(value: string | undefined, prod: boolean) {
+  const u = new URL(value || 'invalid:');
+  if (!(prod ? ['https:'] : ['https:', 'http:']).includes(u.protocol) || u.origin !== value)
+    throw new Error('请将 API_ORIGIN / WEB_ORIGIN 设置为不含路径和尾斜线的站点地址，正式环境要求 HTTPS');
+  return u.origin;
+}
+export async function settings(demo = false): Promise<Settings> {
+  if (existsSync('.env')) process.loadEnvFile('.env');
+  const env = process.env;
+  if (env.NODE_ENV && !['development', 'production', 'test'].includes(env.NODE_ENV))
+    throw new Error('NODE_ENV 不是支持的环境；正式服务请明确设为 production');
+  const prod = env.NODE_ENV === 'production';
+  if (prod && demo) throw new Error('正式环境禁用演示登录');
+  const port = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .parse(demo ? env.DEMO_PORT || 8347 : env.PORT || 8347);
+  const mode = demo ? 'demo' : prod ? 'production' : 'development';
+  const flag = (name: string) => {
+    const value = env[name];
+    if (value !== undefined && value !== 'true' && value !== 'false')
+      throw new Error(`${name} 只能为 true 或 false`);
+    return value !== 'false';
+  };
+  const features = {
+    seasons: flag('ENABLE_SEASONS'),
+    members: flag('ENABLE_MEMBERS'),
+    resources: flag('ENABLE_RESOURCES'),
+  };
+  if (demo)
+    return {
+      mode,
+      host: '127.0.0.1',
+      apiOrigin: `http://127.0.0.1:${port}`,
+      port,
+      database: 'memory://',
+      features,
+      oidc: [],
+      owners: [],
+    };
+  const apiOrigin = origin(env.API_ORIGIN || `http://127.0.0.1:${port}`, prod);
+  const webOrigin = env.WEB_ORIGIN ? origin(env.WEB_ORIGIN, prod) : undefined;
+  const oidc = parseJson('OIDC_PROVIDERS', z.array(oidcConfig));
+  const owners = parseJson('BOOTSTRAP_ADMINS', z.array(bootstrap));
+  const github =
+    env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+      ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET }
+      : undefined;
+  if (
+    new Set(oidc.map((x) => x.id)).size !== oidc.length ||
+    new Set(oidc.map((x) => x.issuer)).size !== oidc.length
+  )
+    throw new Error('OIDC 名称与签发者必须唯一');
+  if (
+    prod &&
+    (!github || !oidc.length || !/^postgres(ql)?:\/\//.test(env.DATABASE_URL || '') || !env.REVOCATION_LOG)
+  )
+    throw new Error('正式环境需配置 PostgreSQL、GitHub、独立 OIDC 及撤销记录路径');
+  const database = env.DATABASE_URL || resolve('.data/site');
+  if (!/^postgres(ql)?:\/\//.test(database) && database !== 'memory://')
+    await mkdir(database, { recursive: true });
+  return {
+    mode,
+    database,
+    host: env.HOST || '127.0.0.1',
+    port,
+    apiOrigin,
+    webOrigin,
+    features,
+    github,
+    oidc,
+    owners,
+    ledger: resolve(env.REVOCATION_LOG || '.data/revocations.ndjson'),
+  };
+}

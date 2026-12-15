@@ -1,0 +1,36 @@
+{
+  "name": "@ftc/api",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx src/main.ts --demo",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "check": "tsc --noEmit",
+    "test": "tsx --test --test-concurrency=1 test/*.test.ts",
+    "openapi": "tsx src/operations/openapi.ts",
+    "ops": "tsx src/operations/cli.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fastify/cookie": "^11",
+    "@fastify/cors": "^11",
+    "@fastify/helmet": "^13",
+    "@fastify/multipart": "^9",
+    "@fastify/rate-limit": "^10",
+    "@fastify/swagger": "^9.5.1",
+    "fastify": "^5.12.9",
+    "fastify-type-provider-zod": "^6",
+    "openid-client": "^6.9.1",
+    "pg": "^8",
+    "sharp": "^0.34",
+    "zod": "^4.1.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "tsx": "^4",
+    "typescript": "~5.9.3"
+  }
+}

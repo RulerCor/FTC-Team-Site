@@ -1,0 +1,23 @@
+{
+  "name": "ftc8347-site",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @ftc/api dev",
+    "start": "pnpm --filter @ftc/api start",
+    "build": "pnpm --filter @ftc/api build",
+    "check": "pnpm --filter @ftc/api check",
+    "verify": "pnpm format:check && pnpm check && pnpm build && pnpm test",
+    "format:check": "prettier --check \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json",
+    "test": "pnpm --filter @ftc/api test",
+    "openapi": "pnpm --filter @ftc/api openapi",
+    "ops": "pnpm --filter @ftc/api ops",
+    "format": "prettier --write \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
