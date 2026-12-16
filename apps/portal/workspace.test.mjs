@@ -35,12 +35,13 @@ test('Portal and editorial workstation share active invitations and enforce revo
     {
       providers: new Map([
         [
-          'example',
+          'github',
           {
-            id: 'example',
+            id: 'github',
             label: 'Example',
             issuer: 'https://auth.example.org',
-            authorize: async ({ state }) => 'https://auth.example.org/?state=' + state,
+            authorize: async ({ state, redirect }) =>
+              'https://auth.example.org/?' + new URLSearchParams({ state, redirect }),
             subject: async () => 'member-subject',
           },
         ],
@@ -48,25 +49,30 @@ test('Portal and editorial workstation share active invitations and enforce revo
     },
   );
 
-  async function oauth(local) {
+  async function oauth(local, expected, origin = 'https://team.example.org') {
     const cookies = local ? { '__Host-portal': local } : {};
     const start = await app.inject({
       method: 'POST',
-      url: '/api/v1/auth/example/start',
-      headers: { origin: 'https://team.example.org' },
+      url: '/api/v1/auth/github/start',
+      headers: { origin, host: new URL(origin).host },
       cookies,
       payload: { bind: !!local },
     });
     assert.equal(start.statusCode, 200);
     const state = new URL(start.json().url).searchParams.get('state');
+    assert.equal(
+      new URL(start.json().url).searchParams.get('redirect'),
+      origin + '/api/v1/auth/github/callback',
+    );
     const callback = await app.inject({
-      url: '/api/v1/auth/example/callback?code=example&state=' + state,
+      url: '/api/v1/auth/github/callback?code=example&state=' + state,
+      headers: { host: new URL(origin).host },
       cookies: { ...cookies, team_auth_flow: start.cookies.find((c) => c.name === 'team_auth_flow').value },
     });
     assert.equal(callback.statusCode, 303);
     assert.equal(
       callback.headers.location,
-      'https://team.example.org/work/auth/complete?status=' + (local ? 'linked' : 'signed_in'),
+      origin + '/work/auth/complete?' + (expected ?? (local ? 'status=linked' : 'status=signed_in')),
     );
     return callback.cookies.find((c) => c.name === 'team_session')?.value;
   }
@@ -79,6 +85,7 @@ test('Portal and editorial workstation share active invitations and enforce revo
       headers: { origin: 'https://127.0.0.1:8443' },
     });
   assert.equal((await send('auth/me')).statusCode, 401);
+  assert.equal(await oauth(null, 'error=INVITATION_REQUIRED', 'https://127.0.0.1:8443'), undefined);
   assert.equal((await send('auth/demo', null, 'POST')).statusCode, 404);
   const owner = await db.login({ name: 'owner', invite, password: randomBytes(32).toString('hex') });
   const actor = db.who(owner);

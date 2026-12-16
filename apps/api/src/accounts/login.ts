@@ -30,6 +30,13 @@ import {
 import type { Tx } from '../core/db.js';
 
 const auth = { tags: ['登录'] };
+// Both callback origins must be registered explicitly. Never construct a redirect from an arbitrary Host.
+function callbackOrigin(ctx: Context, host: string | undefined, provider: string) {
+  const { portalDatabase, alternateOrigin, apiOrigin } = ctx.config;
+  return portalDatabase && provider === 'github' && alternateOrigin && new URL(alternateOrigin).host === host
+    ? alternateOrigin
+    : apiOrigin;
+}
 const providerParam = z.strictObject({ provider: z.string().min(1).max(40) });
 const startBody = z.strictObject({
   bind: z.boolean().default(false),
@@ -179,7 +186,8 @@ export function authRoutes(api: Api, ctx: Context) {
         state = token(),
         nonce = token(),
         verifier = randomPKCECodeVerifier();
-      const redirect = ctx.config.apiOrigin + `/api/v1/auth/${provider.id}/callback`;
+      const redirect =
+        callbackOrigin(ctx, req.headers.host, provider.id) + `/api/v1/auth/${provider.id}/callback`;
       const url = await provider.authorize({ redirect, state, nonce, verifier }).catch(() => {
         throw new Problem(503, 'PROVIDER_OFFLINE', '身份服务暂时不可用，请改用其他登录方式');
       });
@@ -222,37 +230,38 @@ export function authRoutes(api: Api, ctx: Context) {
     },
     async (req, reply) => {
       const provider = found(ctx.providers.get(req.params.provider));
-      const { state, code, error } = req.query;
-      const guard = req.cookies[guardName];
-      requireThat(guard, 400, 'FLOW_EXPIRED', '登录已过期，请重试');
-      const flow = await ctx.db.write((tx) =>
-        tx.one<FlowRow>(
-          `DELETE FROM login_flows WHERE digest=$1 AND guard_digest=$2 AND provider=$3 AND expires_at>$4 RETURNING *`,
-          [digest(state), digest(guard), provider.id, ctx.now()],
-        ),
-      );
-      reply.clearCookie(guardName, cookieOpts(ctx));
-      requireThat(flow, 400, 'FLOW_EXPIRED', '登录已使用或过期');
-      requireThat(!error && code, 400, 'LOGIN_CANCELLED', '登录已取消或授权失败');
-      const redirect = ctx.config.apiOrigin + `/api/v1/auth/${provider.id}/callback`;
-      const callback = new URL(redirect);
-      callback.search = new URL(req.url, ctx.config.apiOrigin).search;
-      const subject = await provider.subject({ ...flow, state, redirect }, callback).catch(() => {
-        throw new Problem(401, 'PROVIDER_FAILED', '未能核验身份，请重新登录');
-      });
-      const result = await ctx.db.write((tx) =>
-        complete(tx, ctx, flow, provider.issuer, subject, req.cookies[sessionName]),
-      );
-      if (result.status === 'signed_in') setSession(reply, ctx, result.cookie);
-      if (ctx.config.webOrigin)
-        return reply.redirect(
-          ctx.config.webOrigin +
-            (ctx.config.portalDatabase ? '/work' : '') +
-            '/auth/complete?status=' +
-            result.status,
-          303,
+      const origin = callbackOrigin(ctx, req.headers.host, provider.id);
+      const destination = ctx.config.portalDatabase ? origin + '/work' : ctx.config.webOrigin;
+      reply.header('Referrer-Policy', 'no-referrer');
+      try {
+        const { state, code, error } = req.query;
+        const guard = req.cookies[guardName];
+        requireThat(guard, 400, 'FLOW_EXPIRED', '登录已过期，请重试');
+        const flow = await ctx.db.write((tx) =>
+          tx.one<FlowRow>(
+            `DELETE FROM login_flows WHERE digest=$1 AND guard_digest=$2 AND provider=$3 AND expires_at>$4 RETURNING *`,
+            [digest(state), digest(guard), provider.id, ctx.now()],
+          ),
         );
-      return { status: result.status };
+        reply.clearCookie(guardName, cookieOpts(ctx));
+        requireThat(flow, 400, 'FLOW_EXPIRED', '登录已使用或过期');
+        requireThat(!error && code, 400, 'LOGIN_CANCELLED', '登录已取消或授权失败');
+        const redirect = origin + `/api/v1/auth/${provider.id}/callback`;
+        const callback = new URL(redirect);
+        callback.search = new URL(req.url, ctx.config.apiOrigin).search;
+        const subject = await provider.subject({ ...flow, state, redirect }, callback).catch(() => {
+          throw new Problem(401, 'PROVIDER_FAILED', '未能核验身份，请重新登录');
+        });
+        const result = await ctx.db.write((tx) =>
+          complete(tx, ctx, flow, provider.issuer, subject, req.cookies[sessionName]),
+        );
+        if (result.status === 'signed_in') setSession(reply, ctx, result.cookie);
+        if (destination) return reply.redirect(destination + '/auth/complete?status=' + result.status, 303);
+        return { status: result.status };
+      } catch (err) {
+        if (!ctx.config.portalDatabase || !(err instanceof Problem)) throw err;
+        return reply.redirect(destination + '/auth/complete?error=' + encodeURIComponent(err.code), 303);
+      }
     },
   );
   api.get(
