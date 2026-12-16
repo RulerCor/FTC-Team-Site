@@ -78,15 +78,15 @@ function sendFile(req, res, file) {
 }
 const cookieName = certDir ? '__Host-portal' : 'test_portal';
 function cookie(res, value) {
-  res.setHeader(
-    'Set-Cookie',
+  const clearWorkspace = 'team_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+  const valueHeader =
     cookieName +
-      '=' +
-      value +
-      '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' +
-      (value ? 86400 : 0) +
-      (certDir ? '; Secure' : ''),
-  );
+    '=' +
+    value +
+    '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
+    (value ? 86400 : 0) +
+    (certDir ? '; Secure' : '');
+  res.setHeader('Set-Cookie', env.PORTAL_WORKSPACE === 'true' ? [valueHeader, clearWorkspace] : valueHeader);
 }
 async function request(req, res) {
   const json = (value) => {
@@ -105,14 +105,52 @@ async function request(req, res) {
     check(origins.includes(origin), '站点地址无效', 421);
     const url = new URL(req.url, origin);
     const path = url.pathname;
+    if (env.PORTAL_WORKSPACE === 'true') {
+      if (path.startsWith('/api/v1/') || ['/openapi.json', '/health/live', '/health/ready'].includes(path)) {
+        const upstream = http.request(
+          {
+            host: '127.0.0.1',
+            port: Number(env.WORKSPACE_PORT || 18347),
+            path: path + url.search,
+            method: req.method,
+            headers: { ...req.headers, connection: 'close', 'x-forwarded-for': req.socket.remoteAddress },
+          },
+          (response) => {
+            res.writeHead(response.statusCode, response.headers);
+            response.on('error', () => res.destroy()).pipe(res);
+          },
+        );
+        upstream.setTimeout(35000, () => upstream.destroy());
+        upstream.on('error', () => {
+          if (res.headersSent) return res.destroy();
+          res.statusCode = 503;
+          json({ error: { message: '队员工作区暂时无法连接，请稍后重试' } });
+        });
+        req.on('aborted', () => upstream.destroy()).pipe(upstream);
+        return;
+      }
+      if (path === '/work' || path.startsWith('/work/')) {
+        check(req.method === 'GET' || req.method === 'HEAD', '请求类型错误', 405);
+        if (path === '/work') return res.writeHead(308, { Location: '/work/' }).end();
+        const file = path.slice(6);
+        const asset = /^(?:assets\/)?[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(file);
+        return sendFile(
+          req,
+          res,
+          join(resolve(env.WORKSPACE_WEB ?? 'apps/web/dist/work'), asset ? file : 'index.html'),
+        );
+      }
+    }
     const session =
       (req.headers.cookie ?? '')
         .split(/;\s*/)
         .find((p) => p.startsWith(cookieName + '='))
         ?.slice(cookieName.length + 1) ?? '';
     if (req.method === 'GET' || req.method === 'HEAD') {
-      if (path === '/portal/site') return json(store.portal());
-      if (path === '/portal/desk') return json(store.desk(store.who(session)));
+      if (path === '/portal/site')
+        return json({ ...store.portal(), workspace: env.PORTAL_WORKSPACE === 'true' });
+      if (path === '/portal/desk')
+        return json({ ...store.desk(store.who(session)), workspace: env.PORTAL_WORKSPACE === 'true' });
       if (/^\/files\/[a-f0-9]{64}\.[a-z0-9]+$/.test(path)) {
         const user = store.who(session);
         check(
@@ -140,7 +178,11 @@ async function request(req, res) {
       '请从本站提交',
       403,
     );
-    const ip = req.socket.remoteAddress;
+    const peer = req.socket.remoteAddress;
+    const ip =
+      peer === '127.0.0.1' && req.headers['x-forwarded-for']
+        ? String(req.headers['x-forwarded-for']).split(',').at(-1).trim()
+        : peer;
     if (path === '/portal/upload') {
       store.access(store.who(session), 'editor');
       const ext = url.searchParams.get('ext');
@@ -165,6 +207,10 @@ async function request(req, res) {
       check(false);
     }
     check(b && typeof b === 'object' && !Array.isArray(b));
+    if (path === '/portal/invitation') {
+      rate('invitation:' + ip, 24);
+      return json(store.inspect(b.invite));
+    }
     if (path === '/portal/login') {
       rate('auth:' + ip, 16);
       rate('auth', 300);
@@ -184,6 +230,22 @@ async function request(req, res) {
       return json(store.submit(b));
     }
     check(path.startsWith('/portal/'), '接口不存在', 404);
+    if (
+      env.PORTAL_WORKSPACE === 'true' &&
+      (path === '/portal/save' || (path === '/portal/review' && b.shared))
+    ) {
+      store.access(store.who(session), path === '/portal/save' ? 'editor' : 'inbox');
+      const state = await fetch(
+        'http://127.0.0.1:' + Number(env.WORKSPACE_PORT || 18347) + '/api/v1/public-index',
+        {
+          signal: AbortSignal.timeout(4000),
+        },
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      check(typeof state?.frozen === 'boolean', '暂时无法核对发布状态，请稍后重试', 503);
+      check(!state.frozen, '管理员已暂停发布，仍可撤下内容', 409);
+    }
     return json(store.change(store.who(session), path.slice(8), b));
   } catch (e) {
     if (res.headersSent) return res.destroy();

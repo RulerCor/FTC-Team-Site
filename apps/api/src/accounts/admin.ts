@@ -137,6 +137,12 @@ export function adminRoutes(api: Api, ctx: Context) {
         );
         requireThat(i.recovery_user !== a.id, 403, 'SELF_CHANGE', '请由另一管理员操作');
         const old = req.body.replaceIdentityId;
+        requireThat(
+          !(await tx.one("SELECT 1 FROM identities WHERE id=$1 AND issuer='urn:ftc:portal'", [old])),
+          403,
+          'PORTAL_IDENTITY',
+          '门户账号请在网站管理中处理',
+        );
         found(
           await tx.one('DELETE FROM identities WHERE user_id=$1 AND id=$2 RETURNING id', [
             i.recovery_user,
@@ -202,6 +208,12 @@ export function adminRoutes(api: Api, ctx: Context) {
           ]),
         );
         expectVersion(current.version, expectedVersion);
+        requireThat(
+          !(await tx.one("SELECT 1 FROM identities WHERE user_id=$1 AND issuer='urn:ftc:portal'", [id])),
+          403,
+          'PORTAL_IDENTITY',
+          '请在网站管理中调整门户账号权限',
+        );
         if (state === 'active') {
           ensureTerm(termEnd, ctx);
           requireThat(

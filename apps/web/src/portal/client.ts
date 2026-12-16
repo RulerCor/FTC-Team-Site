@@ -1,6 +1,6 @@
 import type { Entry } from './model';
 export type Wall = { id: string; kind: string; text: string; reply: string };
-export type PublicData = { items: Entry[]; wall: Wall[] };
+export type PublicData = { workspace?: boolean; items: Entry[]; wall: Wall[] };
 export type Row = { id: string; visible: number; revision: number; data: Entry; author: string };
 export type User = { name: string; role: string };
 export type Letter = {
@@ -12,6 +12,7 @@ export type Letter = {
   shared: number;
 };
 export type Desk = {
+  workspace?: boolean;
   user: User;
   users: User[];
   pages: Row[];

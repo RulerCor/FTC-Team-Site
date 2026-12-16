@@ -248,6 +248,21 @@ describe('可携内容与隔离灾备', () => {
       await db.close();
     }
   });
+  it('门户恢复需要两位仍有管理权限的关联账号', async () => {
+    const db = await Database.open('memory://');
+    try {
+      await importFrom(db, backup, disaster);
+      await db.write((tx) =>
+        tx.query(
+          "UPDATE identities SET issuer='urn:ftc:portal' WHERE issuer='demo' AND subject IN ('owner','backup')",
+        ),
+      );
+      await assert.rejects(acceptRecovery(db, disaster.ledger, [], ['owner', 'unlinked']), /两位/);
+      await acceptRecovery(db, disaster.ledger, [], ['owner', 'backup']);
+    } finally {
+      await db.close();
+    }
+  });
   it('离线接管只能在隔离、主备不足、两位新身份均已独立核实后执行', async () => {
     const db = await Database.open('memory://');
     const owners = [

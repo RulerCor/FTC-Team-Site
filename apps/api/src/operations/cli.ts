@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { providers } from '../accounts/providers.js';
 import { settings } from '../core/config.js';
@@ -15,6 +16,19 @@ const help = `用法（从项目根目录执行，先确认目标数据库和目
   pnpm ops add-recovery-admins --reviewed  仅隔离期且不足两名管理员时，补入全新的双人主备
   pnpm ops accept-recovery --reviewed  完成人工核对后解除隔离，仍暂停新发布
 目录可以是绝对路径或相对于仓库根的路径。导出目录不能已存在。`;
+
+function portalAdmins(path?: string) {
+  if (!path) return [];
+  const portal = new DatabaseSync(path, { readOnly: true });
+  try {
+    return portal
+      .prepare("SELECT name FROM users WHERE role='admin'")
+      .all()
+      .map((row) => String(row.name));
+  } finally {
+    portal.close();
+  }
+}
 
 async function main() {
   const [command, arg, ...extra] = process.argv.slice(2);
@@ -66,6 +80,7 @@ async function main() {
           config.ledger,
           [...configured.values()].map((p) => p.issuer),
           owners,
+          portalAdmins(config.portalDatabase),
         );
       }
       case 'accept-recovery':
@@ -73,6 +88,7 @@ async function main() {
           db,
           config.ledger,
           [...providers(config).values()].map((provider) => provider.issuer),
+          portalAdmins(config.portalDatabase),
         );
     }
   } finally {

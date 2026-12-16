@@ -152,6 +152,16 @@ export function openStore(path, seeds = [], bootstrap = '') {
     );
     return { id };
   }
+  function inviteState(code) {
+    const value = str(code, 128, true).toLowerCase().replace(/\s+/g, '');
+    check(/^[a-f0-9]{64}$/.test(value), '邀请不完整，请重新打开邀请文件或粘贴完整邀请码。');
+    const digest = hash(value);
+    const row = get('SELECT role,expiry,used FROM invites WHERE digest=?', digest);
+    check(row, '找不到有效邀请，请使用最新的邀请。', 403);
+    check(!row.used, '此邀请已开通过账号，请直接登录。', 409);
+    check(row.expiry > Date.now(), '邀请已到期，请联系管理员重新邀请。', 410);
+    return { digest, role: row.role, expiry: row.expiry };
+  }
   async function login(body) {
     const name = str(body.name, 40, true).toLowerCase();
     check(/^[\p{L}0-9_.-]{2,40}$/u.test(name), '用户名需为 2 至 40 个字，可含字母、中文、数字和 ._-');
@@ -159,7 +169,7 @@ export function openStore(path, seeds = [], bootstrap = '') {
       typeof body.password === 'string' && body.password.length >= 12 && body.password.length <= 160,
       '密码需为 12 至 160 个字符',
     );
-    const invite = body.invite ? hash(str(body.invite, 100)) : null;
+    const invite = body.invite ? inviteState(body.invite).digest : null;
     const existing = get('SELECT * FROM users WHERE name=?', name);
     const salt = existing?.salt ?? token();
     const verifier = await promisify(scrypt)(body.password, salt, 64, { N: 32768, maxmem: 67108864 });
@@ -294,6 +304,10 @@ export function openStore(path, seeds = [], bootstrap = '') {
   }
   return {
     who,
+    inspect(code) {
+      const { role, expiry } = inviteState(code);
+      return { role, expiry };
+    },
     login,
     change,
     access,

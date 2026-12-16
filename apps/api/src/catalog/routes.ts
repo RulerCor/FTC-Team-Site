@@ -79,10 +79,24 @@ export function publicRoutes(api: Api, ctx: Context) {
     if (result.to)
       return reply
         .code(301)
-        .header('location', `${ctx.config.webOrigin || ''}${result.to}`)
+        .header('location', `${ctx.config.portalDatabase ? '/work' : ctx.config.webOrigin || ''}${result.to}`)
         .send({ redirect: result.to });
     return result.content;
   }
+  if (ctx.config.portalDatabase)
+    api.get('/public-index', { schema: { ...pub, summary: '审核后公开的内容目录' } }, async () =>
+      read((c) => ({
+        items: [...c.entries.values()]
+          .filter((e) => e.path)
+          .map((e) => ({
+            path: e.path,
+            title: 'title' in e.data ? e.data.title : '',
+            kind: e.data.kind,
+            summary: 'summary' in e.data ? e.data.summary : '',
+          })),
+        frozen: c.control.frozen,
+      })),
+    );
   api.get('/site', { schema: { ...pub, summary: '线上站点配置、导航、模块与本季' } }, async () =>
     read((c) => ({ ...site(c), features: ctx.config.features })),
   );

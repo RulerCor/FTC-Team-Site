@@ -168,6 +168,12 @@ export function authRoutes(api: Api, ctx: Context) {
     async (req, reply) => {
       const provider = found(ctx.providers.get(req.params.provider), '登录方式不可用');
       const { bind, invitation } = req.body;
+      requireThat(
+        bind || !req.cookies[sessionName]?.startsWith('portal:'),
+        409,
+        'ALREADY_SIGNED_IN',
+        '已登录门户，请在「我的身份」绑定，或先退出登录',
+      );
       requireThat(!(bind && invitation), 400, 'BAD_FLOW', '不能同时接受邀请和绑定账号');
       const guard = token(),
         state = token(),
@@ -239,7 +245,13 @@ export function authRoutes(api: Api, ctx: Context) {
       );
       if (result.status === 'signed_in') setSession(reply, ctx, result.cookie);
       if (ctx.config.webOrigin)
-        return reply.redirect(ctx.config.webOrigin + '/auth/complete?status=' + result.status, 303);
+        return reply.redirect(
+          ctx.config.webOrigin +
+            (ctx.config.portalDatabase ? '/work' : '') +
+            '/auth/complete?status=' +
+            result.status,
+          303,
+        );
       return { status: result.status };
     },
   );
@@ -266,6 +278,14 @@ export function authRoutes(api: Api, ctx: Context) {
         fresh(ctx, a);
         const rows = await tx.query<{ id: string }>('SELECT id FROM identities WHERE user_id=$1', [a.id]);
         found(rows.find((i) => i.id === req.params.id));
+        requireThat(
+          !(await tx.one("SELECT 1 FROM identities WHERE id=$1 AND issuer='urn:ftc:portal'", [
+            req.params.id,
+          ])),
+          403,
+          'PORTAL_IDENTITY',
+          '请在网站管理中处理门户账号',
+        );
         requireThat(rows.length > 1, 409, 'LAST_IDENTITY', '至少保留一种登录方式');
         requireThat(req.params.id !== a.identity_id, 409, 'REAUTH_ALTERNATIVE', '请先用保留的身份重新登录');
         await tx.query('DELETE FROM identities WHERE id=$1', [req.params.id]);

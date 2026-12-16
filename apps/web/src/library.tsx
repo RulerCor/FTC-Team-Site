@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { api, labels, query, useApi, type Page } from './api';
+import { api, labels, query, useApi, web, workspace, type Page } from './api';
 import { Modal, Notice, Pager } from './shell';
 import { useTask, type Asset, type Draft } from './fields';
 const scopes: Record<string, string> = { ...labels, 'file-public': '公开资料', 'file-team': '队内资料' };
@@ -138,7 +138,7 @@ export function MediaLibrary({ publisher }: { publisher: boolean }) {
           const f = new FormData(e.currentTarget);
           task.run(async () => {
             await api('/editor/assets', f);
-            location.assign('/studio?media=1');
+            location.assign(web('/studio?media=1'));
           });
         }}
       >
@@ -229,13 +229,13 @@ function RecordEditor({ person }: { person?: RecordData }) {
       const a = person
         ? await api<Person>(url, { record, expectedVersion: person.version }, 'PUT')
         : await api<Person>(people, record);
-      location.assign('/archive?id=' + a.id);
+      location.assign(web('/archive?id=' + a.id));
     });
   }
   return (
     <>
       <h1>{r ? '编辑' : '新建'}队内档案</h1>
-      <p>私有记录不会同步到公开简介。演示环境请勿填写真实个人信息。</p>
+      <p>私有记录不会同步到公开简介。{!workspace && '演示环境请勿填写真实个人信息。'}</p>
       <form className="stack fact" onSubmit={save}>
         <div className="fields">
           <label>
@@ -284,7 +284,7 @@ function RecordEditor({ person }: { person?: RecordData }) {
           <h2>公开简介</h2>
           {p ? (
             <>
-              <a href={'/studio?id=' + p.id}>编辑公开版本 →</a>
+              <a href={web('/studio?id=' + p.id)}>编辑公开版本 →</a>
               <strong>
                 {p.data.title} · {String(p.data.role || '')}
               </strong>
@@ -338,7 +338,7 @@ function RecordEditor({ person }: { person?: RecordData }) {
               onClick={() =>
                 task.run(async () => {
                   const result = await api<{ id: string }>(url + '/profile', { kind: 'profile' });
-                  location.assign('/studio?id=' + result.id);
+                  location.assign(web('/studio?id=' + result.id));
                 })
               }
             >
@@ -370,7 +370,7 @@ export function Archive() {
           defaultValue={query.get('q') || ''}
         />
         <button className="btn ink">查询</button>
-        <a className="btn" href="/archive?new=1">
+        <a className="btn" href={web('/archive?new=1')}>
           新建档案
         </a>
       </form>
@@ -378,7 +378,7 @@ export function Archive() {
         <>
           <div className="entries">
             {list.value.items.map((p) => (
-              <a href={'/archive?id=' + p.id} key={p.id} className="split editRow">
+              <a href={web('/archive?id=' + p.id)} key={p.id} className="split editRow">
                 <b>
                   {p.code} · {p.name}
                 </b>

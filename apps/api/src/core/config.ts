@@ -27,6 +27,8 @@ export interface Settings {
   port: number;
   apiOrigin: string;
   webOrigin?: string;
+  portalDatabase?: string;
+  alternateOrigin?: string;
   features: { seasons: boolean; members: boolean; resources: boolean };
   github?: { clientId: string; clientSecret: string };
   oidc: OidcConfig[];
@@ -85,6 +87,11 @@ export async function settings(demo = false): Promise<Settings> {
     };
   const apiOrigin = origin(env.API_ORIGIN || `http://127.0.0.1:${port}`, prod);
   const webOrigin = env.WEB_ORIGIN ? origin(env.WEB_ORIGIN, prod) : undefined;
+  const portalDatabase = env.PORTAL_DATABASE ? resolve(env.PORTAL_DATABASE) : undefined;
+  const alternateOrigin =
+    portalDatabase && env.PORTAL_ALTERNATE_ORIGIN ? origin(env.PORTAL_ALTERNATE_ORIGIN, prod) : undefined;
+  if (portalDatabase && (!existsSync(portalDatabase) || (env.HOST && env.HOST !== '127.0.0.1')))
+    throw Error('门户集成需要已初始化的本机数据库和回环监听');
   const oidc = parseJson('OIDC_PROVIDERS', z.array(oidcConfig));
   const owners = parseJson('BOOTSTRAP_ADMINS', z.array(bootstrap));
   const github =
@@ -98,7 +105,9 @@ export async function settings(demo = false): Promise<Settings> {
     throw new Error('OIDC 名称与签发者必须唯一');
   if (
     prod &&
-    (!github || !oidc.length || !/^postgres(ql)?:\/\//.test(env.DATABASE_URL || '') || !env.REVOCATION_LOG)
+    ((!portalDatabase && (!github || !oidc.length)) ||
+      !/^postgres(ql)?:\/\//.test(env.DATABASE_URL || '') ||
+      !env.REVOCATION_LOG)
   )
     throw new Error('正式环境需配置 PostgreSQL、GitHub、独立 OIDC 及撤销记录路径');
   const database = env.DATABASE_URL || resolve('.data/site');
@@ -112,6 +121,8 @@ export async function settings(demo = false): Promise<Settings> {
     apiOrigin,
     webOrigin,
     features,
+    portalDatabase,
+    alternateOrigin,
     github,
     oidc,
     owners,

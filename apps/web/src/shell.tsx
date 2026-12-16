@@ -11,9 +11,12 @@ import {
 } from 'lucide-react';
 import {
   api,
+  labels,
   path,
   query,
   useApi,
+  web,
+  workspace,
   type Site,
   type Menu,
   type Account,
@@ -30,7 +33,7 @@ export function Notice({ error }: { error?: RequestError }) {
           <h2>{error.status === 404 ? '内容不存在或已停止公开' : error.message}</h2>
           <div className="row">
             <a className="btn" href="/">
-              返回首页
+              {workspace ? '返回官网' : '返回首页'}
             </a>
             <button className="btn ink" onClick={() => location.reload()}>
               重新加载
@@ -56,7 +59,7 @@ export function Target({
       aria-current={
         link.href === path || (link.href !== '/' && path.startsWith(link.href + '/')) ? 'page' : undefined
       }
-      href={link.href}
+      href={web(link.href)}
     >
       {children || link.label}
     </a>
@@ -88,8 +91,8 @@ export function Links({ links }: { links: Menu[] }) {
 }
 export function Brand({ site }: { site: Site }) {
   return (
-    <a className="brand" aria-label="返回首页" href="/">
-      <img src={site.site?.logo?.url || '/orbit.svg'} alt="" />
+    <a className="brand" aria-label={workspace ? '工作区首页' : '返回首页'} href={web('/')}>
+      <img src={site.site?.logo?.url || web('/orbit.svg')} alt="" />
       {site.site?.teamNumber || '0000'}
     </a>
   );
@@ -136,7 +139,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
       if (kind === 'logout') {
         await api('/auth/logout', {});
         location.replace('/');
-      } else if (kind === 'demo') {
+      } else if (!workspace && kind === 'demo') {
         await api('/auth/demo', { as: id });
         location.reload();
       } else {
@@ -151,30 +154,43 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
       wait(false);
     }
   }
-  if (!value) return <Notice error={error} />;
   return (
     <>
+      {workspace && !user && (
+        <a className="btn ink" href="/manage">
+          登录网站管理 <ArrowRight />
+        </a>
+      )}
       {user && (
         <>
           <strong>{user.label}</strong>
           {user.roles.some((x) => ['publisher', 'editor'].includes(x)) && (
-            <a className="btn ink" href="/studio">
+            <a className="btn ink" href={web('/studio')}>
               内容工作台 <ArrowRight />
             </a>
           )}
           {site.features.members && user.roles.includes('archivist') && (
-            <a className="btn ink" href="/archive">
+            <a className="btn ink" href={web('/archive')}>
               内部队员档案 <ArrowRight />
             </a>
           )}
+          <a className="btn ink" href={web('/accounts')}>
+            {user.roles.includes('admin') ? '账号管理' : '我的身份'} <ArrowRight />
+          </a>
           {site.features.resources && (
-            <a className="btn outline" href="/resources?team=1">
+            <a className="btn outline" href={web('/resources?team=1')}>
               队内资料
             </a>
           )}
         </>
       )}
-      {value.demo ? (
+      {!value ? (
+        error ? (
+          <p role="alert">{error.message}</p>
+        ) : (
+          <p role="status">正在加载登录方式…</p>
+        )
+      ) : !workspace && value.demo ? (
         <>
           {!user && (
             <>
@@ -191,7 +207,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
         </>
       ) : (
         <>
-          {!user && (
+          {!user && value.providers.length > 0 && (
             <label>
               邀请码（可选）
               <input value={invite} onChange={(e) => code(e.target.value)} />
@@ -203,7 +219,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
               {!user && ' 登录'}
             </button>
           ))}
-          {!value.providers.length && <p>尚未配置登录服务。</p>}
+          {!workspace && !user && !value.providers.length && <p>尚未配置登录服务。</p>}
         </>
       )}
       {user && (
@@ -217,7 +233,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
 }
 export function SearchBox() {
   return (
-    <form action="/search" className="row search">
+    <form action={web('/search')} className="row search">
       <input
         type="search"
         name="q"
@@ -235,22 +251,40 @@ export function SearchBox() {
 }
 export function Header({ site, user, home }: { site: Site; user?: Account; home: boolean }) {
   const [panel, open] = useState('');
+  const menus =
+    site.navigation.header.length || !workspace
+      ? site.navigation.header
+      : ['posts', 'members', 'seasons', 'resources']
+          .filter((key) => key === 'posts' || site.features[key])
+          .map((key) => ({
+            label: labels[key],
+            target: { label: labels[key], href: '/' + key },
+            children: [],
+          }));
+  const navigation = (
+    <>
+      {workspace && (
+        <div className="navitem">
+          <a href="/">返回官网</a>
+        </div>
+      )}
+      <Links links={menus} />
+    </>
+  );
   return (
     <>
       <header className={home ? 'over' : ''}>
         <div
           className={
             'top ' +
-            (site.navigation.header.length > 6 ||
-            site.navigation.header.reduce((n, m) => n + m.label.length + (m.children.length ? 2 : 0), 0) > 24
+            (menus.length > (workspace ? 5 : 6) ||
+            menus.reduce((n, m) => n + m.label.length + (m.children.length ? 2 : 0), workspace ? 4 : 0) > 24
               ? 'compact'
               : '')
           }
         >
           <Brand site={site} />
-          <nav>
-            <Links links={site.navigation.header} />
-          </nav>
+          <nav>{navigation}</nav>
           <div className="tools">
             <button className="icon" aria-label="搜索" onClick={() => open('站内搜索')}>
               <Search size={22} />
@@ -272,7 +306,7 @@ export function Header({ site, user, home }: { site: Site; user?: Account; home:
       {panel && (
         <Modal title={panel} close={() => open('')}>
           {panel === '导航' ? (
-            <Links links={site.navigation.header} />
+            navigation
           ) : panel === '站内搜索' ? (
             <SearchBox />
           ) : (

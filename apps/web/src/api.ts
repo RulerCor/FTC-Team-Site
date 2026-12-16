@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { useEffect, useState } from 'react';
 export type Reference = { id: string; title: string; path: string };
 export type Link = { label: string; href?: string; closedText?: string };
@@ -81,7 +82,17 @@ export type Block = {
     source?: string;
   }[];
 };
-export const path = location.pathname.replace(/\/+$/, '') || '/';
+// Catalog paths stay site-relative. Only browser destinations use the Vite mount.
+const base = import.meta.env.BASE_URL.slice(0, -1);
+export const workspace = import.meta.env.MODE === 'workspace';
+const pathname = location.pathname.replace(/\/+$/, '');
+export const path =
+  (pathname === base || pathname.startsWith(base + '/') ? pathname.slice(base.length) : pathname) || '/';
+export function web(href: string) {
+  if (!base || !href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return href;
+  if (href === base || href.startsWith(base + '/') || href === '/manage') return href;
+  return base + href;
+}
 export const query = new URLSearchParams(location.search);
 export class RequestError extends Error {
   constructor(
@@ -107,7 +118,9 @@ export async function api<T>(url: string, data?: unknown, method = 'POST', signa
     res.url.startsWith(location.origin + '/') &&
     !new URL(res.url).pathname.startsWith('/api/')
   ) {
-    location.replace(res.url);
+    const destination = new URL(res.url);
+    destination.pathname = web(destination.pathname);
+    location.replace(destination.href);
     return new Promise(() => {});
   }
   const result = await res.json().catch(() => null);
@@ -140,6 +153,10 @@ export function useApi<T>(url: string | null) {
   return state && state.url === url ? state : ({} as { value?: T; error?: RequestError });
 }
 export const labels: Record<string, string> = {
+  studio: '内容工作台',
+  archive: '内部队员档案',
+  accounts: '账号管理',
+  'auth/complete': '队员账号',
   posts: '战队动态',
   members: '队员介绍',
   seasons: '赛季档案',

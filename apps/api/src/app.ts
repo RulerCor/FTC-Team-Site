@@ -12,6 +12,7 @@ import { apiPrefix, Problem, requireThat, typed, type Context } from './core/sha
 import type { Settings } from './core/config.js';
 import { Database } from './core/db.js';
 import { enhanceContract } from './core/openapi.js';
+import { attachPortal } from './accounts/portal.js';
 import { initializeAccounts } from './accounts/session.js';
 import { providers, type Provider } from './accounts/providers.js';
 import { authRoutes } from './accounts/login.js';
@@ -51,7 +52,11 @@ export async function buildApp(
       hsts: config.mode === 'production',
     });
     await app.register(cookie);
-    const origins = [config.apiOrigin, ...(config.webOrigin ? [config.webOrigin] : [])];
+    const origins = [
+      config.apiOrigin,
+      ...(config.alternateOrigin ? [config.alternateOrigin] : []),
+      ...(config.webOrigin ? [config.webOrigin] : []),
+    ];
     await app.register(cors, {
       origin: origins,
       credentials: true,
@@ -91,6 +96,7 @@ export async function buildApp(
         );
       }
     });
+    if (config.portalDatabase) attachPortal(app, ctx, config.portalDatabase);
     app.setNotFoundHandler((req, reply) =>
       reply.code(404).send({ error: { code: 'NOT_FOUND', message: '接口不存在', requestId: req.id } }),
     );

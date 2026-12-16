@@ -11,7 +11,14 @@ export const forms: Record<string, [string, ...string[]]> = {
   engineering: ['提出工程问题', '谁遇到了困难？', '在哪个场景发生？', '现在怎么解决？'],
   merch: ['周边咨询', '款式、数量与想了解的问题'],
 };
-export const roles: Record<string, string> = { admin: '管理员', editor: '内容编辑', inbox: '收件员' };
+export const roles: Record<string, string> = {
+  admin: '管理员',
+  editor: '内容编辑',
+  inbox: '收件员',
+  member: '队员',
+  archivist: '档案员',
+  publisher: '审核发布员',
+};
 export const states = ['待处理', '跟进中', '已完成', '不跟进'];
 export const shareable = ['message', 'question'];
 export const contactOptional = ['message', 'feedback', 'question'];

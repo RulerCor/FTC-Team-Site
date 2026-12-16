@@ -48,10 +48,16 @@ export type Asset = {
   status: string;
   version: number;
 };
+// Block keys are opaque identifiers. getRandomValues also works on HTTP previews.
+function blockId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}
 export function blank(kind: string): Draft {
   const base = { kind, title: '' };
   if (['page', 'post', 'season'].includes(kind))
-    return { ...base, blocks: [{ id: crypto.randomUUID(), type: 'text', body: '' }] };
+    return { ...base, blocks: [{ id: blockId(), type: 'text', body: '' }] };
   if (kind === 'resource') return { ...base, visibility: 'team' };
   return base;
 }
@@ -516,7 +522,7 @@ export function Fields({
               <button
                 className="btn outline"
                 key={type}
-                onClick={() => set({ blocks: [...blocks, { id: crypto.randomUUID(), type }] })}
+                onClick={() => set({ blocks: [...blocks, { id: blockId(), type }] })}
               >
                 ＋ {title}
               </button>

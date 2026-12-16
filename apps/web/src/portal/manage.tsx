@@ -384,14 +384,23 @@ function Accounts({ desk, save }: Panel) {
     [link, show] = useState('');
   return (
     <div className="stack">
-      <p>编辑可发布与撤下内容。收件员可查看联系方式、审核和答复来信。管理员还可分配权限。</p>
+      <p>
+        编辑可直接发布和撤下门户内容，也能在稿件工作台撰稿送审。收件员可查看联系方式、审核和答复来信。管理员还可分配权限。
+      </p>
+      {desk.workspace && (
+        <p>
+          队员可查看队内资料，档案员管理内部档案，审核发布员负责工作台稿件与素材。以上角色均不具备收件权限。
+        </p>
+      )}
       <div className="row">
         <select aria-label="邀请身份" value={role} onChange={(e) => set(e.target.value)}>
-          {Object.entries(roles).map(([k, t]) => (
-            <option key={k} value={k}>
-              {t}
-            </option>
-          ))}
+          {Object.entries(roles)
+            .filter(([k]) => desk.workspace || ['admin', 'editor', 'inbox'].includes(k))
+            .map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
         </select>
         <button
           className="btn ink"
@@ -453,7 +462,26 @@ export default function Manage() {
     [status, notify] = useState(''),
     [tab, select] = useState(''),
     [filter, find] = useState('');
-  const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') || '');
+  const [invite, changeCode] = useState(
+    () => new URLSearchParams(location.hash.slice(1)).get('invite')?.trim() || '',
+  );
+  const [info, verify] = useState('');
+  useEffect(() => {
+    if (!invite) return;
+    let active = true;
+    verify('');
+    warn('');
+    request<{ role: string; expiry: number }>('invitation', { invite })
+      .then((r) => {
+        if (active) verify(roles[r.role] + '邀请已验证，有效至 ' + new Date(r.expiry).toLocaleString());
+      })
+      .catch((e) => {
+        if (active) warn(reason(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [invite]);
   useEffect(() => {
     if (invite) history.replaceState(null, '', '/manage');
     else
@@ -486,8 +514,10 @@ export default function Manage() {
       ? ['内容管理', '收件箱', '账号与邀请']
       : desk?.user.role === 'inbox'
         ? ['收件箱']
-        : ['内容管理'];
-  const active = tab || tabs[0];
+        : desk?.user.role === 'editor'
+          ? ['内容管理']
+          : [];
+  const active = tabs.includes(tab) ? tab : tabs[0];
   return (
     <div className="stack port-desk">
       {desk ? (
@@ -499,6 +529,28 @@ export default function Manage() {
             <button onClick={() => save('logout', {})}>退出登录</button>
           </div>
           <div className="row">
+            {desk.workspace && desk.user.role !== 'inbox' && (
+              <>
+                <a className="btn" href="/work/resources?team=1">
+                  队内资料
+                </a>
+                {['admin', 'editor', 'publisher'].includes(desk.user.role) && (
+                  <a className="btn ink" href="/work/studio">
+                    稿件与审核
+                  </a>
+                )}
+                {['admin', 'archivist'].includes(desk.user.role) && (
+                  <a className="btn ink" href="/work/archive">
+                    内部队员档案
+                  </a>
+                )}
+                {desk.user.role === 'admin' && (
+                  <a className="btn outline" href="/work/accounts">
+                    高级账号管理
+                  </a>
+                )}
+              </>
+            )}
             {tabs.map((t) => (
               <button
                 className={'btn ' + (active === t ? 'ink' : 'outline')}
@@ -513,7 +565,7 @@ export default function Manage() {
               </button>
             ))}
           </div>
-          {active === '内容管理' ? (
+          {!active ? null : active === '内容管理' ? (
             <ContentPanel desk={desk} save={save} />
           ) : active === '收件箱' ? (
             <>
@@ -544,7 +596,42 @@ export default function Manage() {
             save('login', { ...Object.fromEntries(new FormData(e.currentTarget)), invite });
           }}
         >
-          <h2>{invite ? '接受邀请，创建账号' : '管理人员登录'}</h2>
+          <h2>{invite ? '接受邀请，创建账号' : '网站账号登录'}</h2>
+          {invite ? (
+            <>
+              <p role="status">{info || (!failure ? '正在验证邀请…' : '')}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  changeCode('');
+                  warn('');
+                }}
+              >
+                已有账号，返回登录
+              </button>
+            </>
+          ) : (
+            <details>
+              <summary>使用邀请码注册</summary>
+              <label>
+                邀请码或完整邀请链接
+                <input
+                  type="text"
+                  autoComplete="off"
+                  onPaste={(e) => {
+                    const code = e.clipboardData.getData('text').trim().split('#invite=').pop();
+                    if (code) {
+                      e.preventDefault();
+                      changeCode(code);
+                    }
+                  }}
+                  onChange={(e) => {
+                    if (e.target.value.trim().length === 64) changeCode(e.target.value.trim());
+                  }}
+                />
+              </label>
+            </details>
+          )}
           <label>
             用户名
             <input name="name" autoComplete="username" required minLength={2} maxLength={40} />
@@ -561,7 +648,7 @@ export default function Manage() {
             />
           </label>
           <div>
-            <button className="btn ink" disabled={busy}>
+            <button className="btn ink" disabled={busy || (!!invite && !info)}>
               {invite ? '创建并登录' : '登录'}
             </button>
           </div>

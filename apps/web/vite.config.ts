@@ -16,5 +16,8 @@ export default defineConfig(({ mode }) => ({
           },
         ],
       }
-    : {}),
+    : mode === 'workspace'
+      ? { base: '/work/', build: { outDir: 'dist/work' } }
+      : // The local demo shares dist with the two independently built sites.
+        { build: { emptyOutDir: false } }),
 }));

@@ -285,11 +285,14 @@ export async function importFrom(db: Database, dir: string, disaster?: Disaster)
     };
   });
 }
-async function recoveryAdmins(tx: Tx, issuers: string[]) {
+async function recoveryAdmins(tx: Tx, issuers: string[], portalAdmins: string[]) {
   const { n } = await tx.required<{ n: number }>(
     `SELECT COUNT(*)::int n FROM users u WHERE roles ? 'admin' AND state='active' AND (term_end IS NULL OR term_end>now())
-    AND EXISTS (SELECT 1 FROM identities i WHERE i.user_id=u.id AND $1::jsonb ? i.issuer)`,
-    [JSON.stringify(issuers)],
+    AND EXISTS (SELECT 1 FROM identities i WHERE i.user_id=u.id AND
+      ($1::jsonb ? i.issuer OR (i.issuer='urn:ftc:portal' AND $2::jsonb ? i.subject)))
+    AND NOT EXISTS (SELECT 1 FROM identities p WHERE p.user_id=u.id AND p.issuer='urn:ftc:portal'
+      AND NOT ($2::jsonb ? p.subject))`,
+    [JSON.stringify(issuers), JSON.stringify(portalAdmins)],
   );
   return n;
 }
@@ -300,6 +303,7 @@ export async function addRecoveryAdmins(
   ledger: string,
   issuers: string[],
   owners: { issuer: string; subject: string; label: string }[],
+  portalAdmins: string[] = [],
 ) {
   return db.write(async (tx) => {
     const control = await tx.one<{ restore_checkpoint: string }>(
@@ -307,7 +311,8 @@ export async function addRecoveryAdmins(
     );
     if (!control?.restore_checkpoint) throw new Error('只能在还原隔离期间补充管理员');
     await replay(tx, ledger, control.restore_checkpoint);
-    if ((await recoveryAdmins(tx, issuers)) >= 2) throw new Error('已有两名有效管理员，请使用正常邀请流程');
+    if ((await recoveryAdmins(tx, issuers, portalAdmins)) >= 2)
+      throw new Error('已有两名有效管理员，请使用正常邀请流程');
     if (
       owners.length !== 2 ||
       new Set(owners.map((p) => p.issuer)).size !== 2 ||
@@ -328,14 +333,19 @@ export async function addRecoveryAdmins(
     return { created: 2, quarantined: true };
   });
 }
-export async function acceptRecovery(db: Database, ledger: string, issuers: string[]) {
+export async function acceptRecovery(
+  db: Database,
+  ledger: string,
+  issuers: string[],
+  portalAdmins: string[] = [],
+) {
   return db.write(async (tx) => {
     const control = await tx.one<{ restore_checkpoint: string }>(
       'SELECT restore_checkpoint FROM site_control WHERE quarantined',
     );
     if (!control?.restore_checkpoint) throw new Error('当前站点不在还原隔离状态');
     await replay(tx, ledger, control.restore_checkpoint);
-    if ((await recoveryAdmins(tx, issuers)) < 2) throw new Error('须核实至少两位在任管理员');
+    if ((await recoveryAdmins(tx, issuers, portalAdmins)) < 2) throw new Error('须核实至少两位在任管理员');
     await tx.query('UPDATE site_control SET quarantined=false,frozen=true,restore_checkpoint=NULL');
     await tx.query(
       "INSERT INTO audit(occurred_at,action,target,detail) VALUES(now(),'ops.restored','site','{}')",

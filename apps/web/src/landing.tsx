@@ -59,7 +59,41 @@ function Find({ items }: PageProps) {
     </>
   );
 }
-function Shell({ items, wall }: PublicData) {
+function Reviewed() {
+  const [rows, update] = useState<{ path: string; title: string; kind: string; summary: string }[]>([]);
+  useEffect(() => {
+    const cancel = new AbortController();
+    fetch('/api/v1/public-index', { credentials: 'omit', signal: cancel.signal })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.items) update(data.items);
+      })
+      .catch(() => {});
+    return () => cancel.abort();
+  }, []);
+  const kind: Record<string, string> = {
+    news: 'post',
+    resources: 'resource',
+    team: 'profile',
+    seasons: 'season',
+  };
+  if (slug || (page && !kind[page])) return null;
+  const visible = page ? rows.filter((i) => i.kind === kind[page]) : rows.slice(0, 6);
+  if (!visible.length) return null;
+  return (
+    <section className="wrap piece paper">
+      <h2>{page ? '更多' + pages[page] : '最新发布'}</h2>
+      {visible.map((i) => (
+        <a key={i.path} className="entry" href={'/work' + i.path}>
+          <h3>{i.title}</h3>
+          <p>{i.summary}</p>
+          <ArrowUpRight className="go" />
+        </a>
+      ))}
+    </section>
+  );
+}
+function Shell({ items, wall, workspace }: PublicData) {
   const home = items.find((i) => i.kind === 'home'),
     name = home?.title || 'FTC Robotics',
     team = home?.category || 'FTC';
@@ -233,12 +267,14 @@ function Shell({ items, wall }: PublicData) {
             </div>
           </>
         )}
+        {workspace && <Reviewed />}
       </main>
       <footer>
         <div className="wrap split">
           <Brand site={site} />
           <div className="row">
             {visible.includes('community') && <a href="/community">交流与报名</a>}
+            {workspace && <a href="/work/">队员工作区</a>}
             <a href="/manage">网站管理</a>
             <a href="#top">返回顶部 ↑</a>
           </div>

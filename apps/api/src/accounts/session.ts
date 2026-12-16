@@ -41,6 +41,7 @@ export async function initializeAccounts(ctx: Context) {
       }
       return;
     }
+    if (conf.portalDatabase && !conf.owners.length) return;
     if (conf.owners.length < 2 || new Set(conf.owners.map((a) => a.provider)).size < 2)
       throw new Error('新站初始化需要两位独立登录来源的管理员，详见 BOOTSTRAP_ADMINS。试用请执行 pnpm dev');
     for (const owner of conf.owners) {

@@ -6,6 +6,8 @@ import {
   path,
   query,
   useApi,
+  web,
+  workspace,
   type Account,
   type Content,
   type Menu,
@@ -13,6 +15,7 @@ import {
   type Site,
 } from './api';
 import { Article } from './content';
+import Accounts from './accounts';
 import { Links, Notice, Pager } from './shell';
 import { blank, Fields, useDirty, useTask, type Draft, type ListItem } from './fields';
 import { Archive, MediaLibrary } from './library';
@@ -72,7 +75,7 @@ function Editor({ site, user, initial, kind }: { initial?: Doc; kind: string } &
   const canEdit = !['site', 'menu', 'action', 'category'].includes(kind) || publisher;
   const endpoint = base + '/' + doc?.id;
   function saved(d: Doc) {
-    if (!doc) history.replaceState(null, '', '/studio?id=' + d.id);
+    if (!doc) history.replaceState(null, '', web('/studio?id=' + d.id));
     setDoc(d);
     setData(d.data);
     show(undefined);
@@ -137,7 +140,7 @@ function Editor({ site, user, initial, kind }: { initial?: Doc; kind: string } &
           </strong>
         )}
         {doc?.online && doc.path && (
-          <a href={doc.path} target="_blank" rel="noreferrer">
+          <a href={web(doc.path)} target="_blank" rel="noreferrer">
             查看线上版本 <ArrowUpRight />
           </a>
         )}
@@ -151,7 +154,7 @@ function Editor({ site, user, initial, kind }: { initial?: Doc; kind: string } &
             onClick={() =>
               task.run(async () => {
                 const r = await api<Doc>(endpoint + '/posts', {});
-                location.assign('/studio?id=' + r.id);
+                location.assign(web('/studio?id=' + r.id));
               })
             }
           >
@@ -262,7 +265,7 @@ function Desk({ site, user }: Props) {
               !['menu', 'site'].includes(k) || !(k === 'site' ? site.site : site.navigation.header.length),
           )
           .map((k) => (
-            <a key={k} className={'btn ' + (k === 'post' ? '' : 'ink')} href={'/studio?new=' + k}>
+            <a key={k} className={'btn ' + (k === 'post' ? '' : 'ink')} href={web('/studio?new=' + k)}>
               ＋ {labels[k]}
             </a>
           ))}
@@ -297,7 +300,7 @@ function Desk({ site, user }: Props) {
         <>
           <div className="entries">
             {result.value.items.map((d) => (
-              <a key={d.id} className="split editRow" href={'/studio?id=' + d.id}>
+              <a key={d.id} className="split editRow" href={web('/studio?id=' + d.id)}>
                 <span>
                   {labels[d.kind]} / <b>{d.title || '未命名'}</b>
                 </span>
@@ -318,26 +321,28 @@ function Desk({ site, user }: Props) {
 }
 export default function Studio(props: Props) {
   const id = query.get('id'),
-    kind = query.get('new'),
-    archive = path === '/archive';
-  const doc = useApi<Doc>(id && !archive ? base + '/' + id : null);
+    kind = query.get('new');
+  const doc = useApi<Doc>(id && path === '/studio' ? base + '/' + id : null);
   return (
     <div className="work">
       <div className="row">
-        <a href="/">
-          <ArrowLeft /> 官网
+        <a href={web('/')}>
+          <ArrowLeft /> {workspace ? '工作区首页' : '官网'}
         </a>
         {props.user.roles.some((r) => ['editor', 'publisher'].includes(r)) && (
           <>
-            <a href="/studio">全部稿件</a>
-            <a href="/studio?media=1">素材库</a>
+            <a href={web('/studio')}>全部稿件</a>
+            <a href={web('/studio?media=1')}>素材库</a>
           </>
         )}
         {props.site.features.members && props.user.roles.includes('archivist') && (
-          <a href="/archive">内部队员档案</a>
+          <a href={web('/archive')}>内部队员档案</a>
         )}
+        {props.user.roles.includes('admin') && <a href={web('/accounts')}>账号管理</a>}
       </div>
-      {archive ? (
+      {path === '/accounts' ? (
+        <Accounts />
+      ) : path === '/archive' ? (
         <Archive />
       ) : query.has('media') ? (
         <MediaLibrary publisher={props.user.roles.includes('publisher')} />

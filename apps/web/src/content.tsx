@@ -13,6 +13,8 @@ import {
   path,
   query,
   useApi,
+  web,
+  workspace,
   type Site,
   type Media,
   type Block,
@@ -32,7 +34,7 @@ export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; 
             ? { objectPosition: `${b.image.focus.x * 100}% ${b.image.focus.y * 100}%` }
             : undefined
         }
-        src={b.image?.url || '/singularity.webp'}
+        src={b.image?.url || web('/singularity.webp')}
         alt={b.image?.alt || ''}
       />
       <div className="shade" />
@@ -96,7 +98,7 @@ export function Rows({ items }: { items: Content[] }) {
   return (
     <div className="entries">
       {items.map((c) => (
-        <a key={c.id} href={c.path} className="entry">
+        <a key={c.id} href={web(c.path)} className="entry">
           {c.cover && <img src={c.cover.thumbnail} alt={c.cover.alt} loading="lazy" />}
           <div className="stamp">
             {c.kind === 'post'
@@ -141,7 +143,7 @@ export function Blocks({ blocks, site }: { blocks: Block[]; site: Site }) {
               <div className="split">
                 <h2>{b.heading || labels[b.type]}</h2>
                 {more && (
-                  <a href={'/' + b.type + (filter ? '?' + filter : '')}>
+                  <a href={web('/' + b.type + (filter ? '?' + filter : ''))}>
                     查看全部 <ArrowRight size={20} />
                   </a>
                 )}
@@ -242,7 +244,7 @@ export function Article({
                   {c.byline} · {date(c.publishedAt)}
                 </span>
               )}
-              {c.season && <a href={c.season.path}>{c.season.title}</a>}
+              {c.season && <a href={web(c.season.path)}>{c.season.title}</a>}
               {c.starts && (
                 <b>
                   {c.starts} — {c.ends}
@@ -286,7 +288,7 @@ export function Article({
         {c.seasons?.map((s) => (
           <section className="piece" key={s.season.id}>
             <h3>
-              <a href={s.season.path}>
+              <a href={web(s.season.path)}>
                 {s.season.title} · {s.group} / {s.role}
               </a>
             </h3>
@@ -361,12 +363,20 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
       <div className="wrap paper">
         {extra?.summary && <p className="lead">{extra.summary}</p>}
         {extra && <Blocks site={site} blocks={extra.blocks?.filter((b) => b.type !== kind) || []} />}
+        {workspace && res && !signed && (
+          <div className="row">
+            <a className="btn ink" href="/manage">
+              登录网站管理
+            </a>
+            <span>登录后可查看队内资料。</span>
+          </div>
+        )}
         {res && signed && (
           <div className="row">
-            <a className={'btn ' + (!team ? 'ink' : 'outline')} href="/resources">
+            <a className={'btn ' + (!team ? 'ink' : 'outline')} href={web('/resources')}>
               公开资料
             </a>
-            <a className={'btn ' + (team ? 'ink' : 'outline')} href="/resources?team=1">
+            <a className={'btn ' + (team ? 'ink' : 'outline')} href={web('/resources?team=1')}>
               队内资料
             </a>
           </div>
@@ -419,7 +429,7 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
               </>
             )}
             <button className="btn ink">筛选</button>
-            {query.size > Number(team) && <a href={path + (team ? '?team=1' : '')}>重置</a>}
+            {query.size > Number(team) && <a href={web(path + (team ? '?team=1' : ''))}>重置</a>}
           </form>
         )}
         {list.value ? (

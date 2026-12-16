@@ -30,8 +30,18 @@ pnpm portal
 - 在「首页口号与主图」设置队号、队名、队标和背景。添加赛季后选择所属赛季建立机器人版本，再为各版添加同名机构。发布视频或资料时选择对应活动，活动页会自动收录。调整导航仅改变入口，停止公开请使用「撤下」。
 - The portal uses its own invitation accounts and SQLite store in `.data/portal`. Keep uploads and the database private. Only share approved content. Public messages require author consent and manual review. Inbox entries and public answers expire after 90 days. Merchandise is a showcase with inquiries.
 - 门户使用独立邀请账号与 SQLite 数据库，数据保存在 `.data/portal`。请保护数据库与附件，仅发布已获授权的资料。留言或问题须经提交者同意、队伍答复并审核后才能公开。来信与答复保留 90 天。周边栏目提供展示与咨询。
-- Run `pnpm test:portal` to exercise publishing, registration and moderation. The browser tests use installed Edge or Chrome. Local HTTP binds to loopback. Use HTTPS for public access. The separate Fastify application below provides OAuth, private rosters and editorial review. Accounts and records are independent.
-- 运行 `pnpm test:portal` 测试发布、报名与审核流程。浏览器测试需要已安装 Edge 或 Chrome。本地 HTTP 仅绑定回环地址，公开运行需启用 HTTPS。下方 Fastify 应用提供第三方登录、内部档案与稿件审核，两套应用的账号和数据相互独立。
+- Run `pnpm test:portal` with Edge or Chrome to check registration, publishing and moderation. Local HTTP binds to loopback. Use HTTPS for public access.
+- 运行 `pnpm test:portal` 测试发布、报名与审核流程。浏览器测试使用 Edge 或 Chrome。本地 HTTP 仅绑定回环地址，公开运行需启用 HTTPS。
+
+### Optional shared sign-in / 可选的同站登录
+
+By default the portal and editorial service run independently. To combine them on one HTTPS origin, build with `pnpm build:landing` and `pnpm build:workspace`. Run the portal with TLS, `PORTAL_WORKSPACE=true`, `WORKSPACE_PORT=18347` and `WORKSPACE_WEB` pointing to the absolute path of `apps/web/dist/work`. Start the API on loopback with `PORT=18347`, `PORTAL_DATABASE` set to the initialized portal SQLite file and identical public HTTPS values for `API_ORIGIN` and `WEB_ORIGIN`. Use PostgreSQL and a durable revocation log in production. Keep both databases and uploads outside the web root.
+
+默认两套应用独立运行。启用联动时，依次运行 `pnpm build:landing` 和 `pnpm build:workspace`。门户启用 TLS 和 `PORTAL_WORKSPACE=true`，将 `WORKSPACE_PORT` 设为 18347，`WORKSPACE_WEB` 指向 `apps/web/dist/work` 的绝对路径。API 仅在回环地址监听同一端口，`PORTAL_DATABASE` 指向门户已初始化的 SQLite 文件，`API_ORIGIN` 和 `WEB_ORIGIN` 都填公开的 HTTPS 源站地址。生产环境使用 PostgreSQL 和持久化撤销记录。数据库及原始附件必须放在公开目录之外。
+
+Invite the first administrator through the portal. Manage local roles at `/manage`. Inbox staff have no editorial access. Members can read internal resources. Editors can publish directly in the portal and submit drafts in the workspace. Publishers review drafts and archivists maintain private records. Administrators can pause publication in `/work/accounts`. The two editors keep separate records. The portal lists approved public work through `/api/v1/public-index`. To enable optional third-party sign-in, register the callback in the configuration example, then link an identity from a recently authenticated account. Run `pnpm test:workspace` to check integration.
+
+从门户邀请首位管理员，在 `/manage` 分配角色。收件员只处理来信，队员可读内部资料，编辑可直接更新门户或在工作区送审，审核发布员负责审核，档案员负责内部档案。管理员可在 `/work/accounts` 暂停发布。两套编辑器分别保存记录，门户通过 `/api/v1/public-index` 展示工作区已公开的内容。第三方登录可选，配置回调后从刚登录的账号绑定身份。运行 `pnpm test:workspace` 检查联动。
 
 
 ## Editorial API and client / 编辑系统与接口
