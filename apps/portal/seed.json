@@ -1,0 +1,144 @@
+[
+  {
+    "kind": "home",
+    "id": "home",
+    "title": "FTC Robotics",
+    "category": "0000",
+    "body": "FIRST 科技挑战赛机器人战队"
+  },
+  {
+    "kind": "news",
+    "id": "first-test-guide",
+    "category": "新闻",
+    "title": "第一次做机器人测试，先记下什么？",
+    "body": "试着把“跑得准不准”换成一个能测量的问题。比如，让机器人从同一条线出发，沿直线行驶后，车头中心离目标线还有多远？\n\n在地上标出起点和目标线。选定车头上的一个测量点，每次都用它读数。提前约定方向，超过目标线记正数，没到记负数。写下每一次的偏差和单位，打滑或碰到障碍也要留下记录。\n\n比较两版程序时，先看误差是否总偏向一边，再看同一版本的结果有多分散。两次方向相反的偏差可能恰好抵消，只看平均值就会漏掉问题。\n\n下面的空白记录表可以直接下载。把它交给另一位队员，看看对方能否按表里的条件重做一次测试。",
+    "related": "test-log",
+    "tags": ["学习指南", "工程笔记", "入门"]
+  },
+  {
+    "id": "ftc-start",
+    "kind": "resource",
+    "category": "FTC 知识库",
+    "title": "第一遍怎么读 FTC 赛季规则？",
+    "tags": ["入门", "FIRST"],
+    "body": "先在 FIRST 官网确认赛季名，打开该赛季的比赛手册和更新公告，记下版本日期。\n\n画一张场地图，标出起始位置、得分区域和边界。把任务分到自主阶段和手动操控阶段，分别写下谁能操作、什么时候判定、什么状态才算完成。\n\n选一个准备练习的任务。用自己的话写出一次得分和一次不计分的边界情况，给两种情况都标上规则编号。让另一位队员对照定义复核，再查官方问答和最新勘误。",
+    "url": "https://www.firstinspires.org/robotics/ftc"
+  },
+  {
+    "id": "stick-input",
+    "kind": "resource",
+    "category": "技术教程",
+    "title": "Java 练习 · 让摇杆回中时输出归零",
+    "tags": ["Java", "手柄", "编程"],
+    "body": "摇杆松开时，读数有时仍会轻微波动。下面的练习只处理数字，电脑上装有 JDK 就能试，不需要连接机器人。\n\n在 −1 到 1 的输入范围内，先把绝对值不超过 0.10 的输入归零。余下的区间从零重新映射到一，最后恢复符号。0.10 是练习参数，实际阈值可以根据回中读数选择。\n\n```Deadband.java\npublic class Deadband {\n    static double filter(double input) {\n        double limit = 0.10;\n        double magnitude = Math.abs(input);\n        if (magnitude <= limit) return 0;\n        double value = (magnitude - limit) / (1 - limit);\n        return Math.copySign(value, input);\n    }\n\n    public static void main(String[] args) {\n        for (double x : new double[]{-1, -0.1, 0, 0.05, 0.55, 1}) {\n            System.out.printf(\"%.2f -> %.2f%n\", x, filter(x));\n        }\n    }\n}\n```\n\n在文件所在目录运行 javac Deadband.java，再运行 java Deadband。检查边界 −0.10 是否归零、0.55 是否得到 0.50，两个端点是否仍为 −1 和 1。试着改动阈值，再预测输出。"
+  },
+  {
+    "id": "hole-spacing",
+    "kind": "resource",
+    "category": "CAD 模型",
+    "title": "参数化连接板 · 改孔距时保留边距",
+    "tags": ["机械", "OpenSCAD", "设计图纸"],
+    "body": "先确定两个孔的中心距，再用中心距加上两端的孔心边距求板长。这样调整孔距时，两端就不会跟着变薄。下面是独立的建模练习，长度单位为毫米。\n\n```link.scad\npitch = 32;\nedge = 8;\ndiameter = 4;\nthickness = 3;\n$fn = 64;\n\ndifference() {\n    cube([pitch + 2*edge, 2*edge, thickness]);\n    for (x = [edge, edge + pitch])\n        translate([x, edge, -1])\n            cylinder(h = thickness + 2, d = diameter);\n}\n```\n\n用 OpenSCAD 打开源文件并预览。把 pitch 从 32 改为 48，板长应从 48 变成 64。测量两端孔壁到板边的距离，仍应各为 6。试着只改孔径，观察哪个尺寸会随之改变。"
+  },
+  {
+    "id": "wiring-map",
+    "kind": "resource",
+    "category": "技术教程",
+    "title": "电控入门 · 让接线表和程序对得上",
+    "tags": ["电控", "硬件配置"],
+    "body": "给每个设备起一个能指明位置和用途的名字，比如 leftDrive。把它写在接线表的一行里，同时记录控制器、端口类型、端口编号和设备型号。\n\n断电后从设备沿线找到实际端口，核对表格并在两端贴上同名标签。两个控制器上可能有相同编号的端口，因此只写编号不够。\n\n对照机器人配置逐行检查设备类型和名称，再查 Java 程序里 hardwareMap.get 使用的字符串，注意大小写。调换端口时同步更新表格和配置。\n\n两人复核时，一人按表读名字和端口，另一人从实物反查表格。把无法对应的行单独列出，先查清差异再继续。",
+    "url": "https://ftc-docs.firstinspires.org/"
+  },
+  {
+    "id": "portfolio-guide",
+    "kind": "resource",
+    "category": "工程笔记",
+    "title": "Engineering Portfolio · 用一页讲清一次改版",
+    "tags": ["设计迭代", "写作"],
+    "body": "从一次具体决定写起。把页标题写成“为什么改动这个尺寸”，让读者知道要从图里找什么。\n\n问题与约束\n给旧版标出发生干涉或失效的位置。写明什么条件下能复现，哪些相邻零件和空间限制不能改变。\n\n方案对照\n把两个版本按同一视角和比例排在一起。只标变化的尺寸，配上单位。用一句话解释另一个候选方案为什么没有入选。\n\n测试证据\n列出两版共用的测试条件、样本数、成功判据和各次结果。附一张失败情形的图，说明哪些数据无法直接比较。\n\n结论与下一步\n写出保留哪一版、付出了什么代价、什么情况还没测过。附上图纸版本和测试记录编号，方便接手的人复查。\n\n提交前另查当季官方手册对格式和页数的要求。",
+    "related": "test-log"
+  },
+  {
+    "id": "test-log",
+    "kind": "resource",
+    "category": "文件下载",
+    "title": "机器人测试记录表 · 空白 CSV",
+    "tags": ["表格", "测试", "工程笔记"],
+    "body": "每次试验填一行，改变设计时换一个版本号。把单位写在单独一列，测量值只填数字，便于在电子表格里计算。失败的试验也保留一行。\n\n```test-log.csv\n日期,记录人,测试编号,设计版本,测试目标,固定条件,本次变量,成功判据,试次,测量值,单位,是否通过,异常现象,下一步\n```\n\n比较两版时，先筛选相同的固定条件和成功判据。用通过次数除以有效试验次数，并把排除的试次和原因记在旁边。"
+  },
+  {
+    "id": "fit-gauge",
+    "kind": "resource",
+    "category": "3D 打印",
+    "title": "五孔试片 · 打印前先选配合间隙",
+    "tags": ["STL", "OpenSCAD", "机械"],
+    "body": "先用小试片比较不同孔径的松紧。切角标记最小孔的一端，五个孔从 4.0 毫米开始，每次增加 0.1 毫米。可按测得的圆杆直径修改 base。\n\n```fit-gauge.scad\nbase = 4;\nstep = 0.1;\n$fn = 80;\n\ndifference() {\n    linear_extrude(height = 3)\n        polygon([[0,3],[3,0],[50,0],[50,12],[0,12]]);\n    for (i = [0:4])\n        translate([5 + i*10,6,-1])\n            cylinder(h = 5, d = base + i*step);\n}\n```\n\n在 OpenSCAD 中渲染后导出 STL。切片时核对外形为 50 × 12 × 3 毫米，使用计划中的材料、层高和打印方向。试片冷却后，从最大孔开始轻试同一根圆杆，记下能顺畅穿过的最小孔径。\n\n把孔径与实测杆径的差写入测试记录。更换材料、方向或切片参数时重新试配。",
+    "related": "test-log"
+  },
+  {
+    "id": "open-project",
+    "kind": "resource",
+    "category": "开源资料",
+    "title": "给开源项目写一份能复现的 README",
+    "tags": ["文档", "GitHub", "模板"],
+    "body": "从一份干净的副本开始，请第一次接触项目的队员只看说明完成一次验证。对方需要开口问的第一件事，就是文档可以补上的地方。\n\n```README.md\n# 项目名称\n用途与适用范围\n\n## 复现环境\n软件版本、依赖、硬件型号、图纸单位\n\n## 第一次运行\n1. 取得指定版本\n2. 准备输入文件或参数\n3. 运行最小示例\n4. 对照预期结果\n\n## 限制与反馈\n已知限制、报告问题时需要的版本和复现步骤\n\n## 来源与许可\n作者、第三方素材来源、各部分适用的许可文件\n```\n\n发布前逐项核对代码、图纸和图片的再分发权限。把适用的许可文件和版本一起保存。"
+  },
+  {
+    "id": "ftc-sdk",
+    "kind": "resource",
+    "category": "代码仓库",
+    "title": "FIRST 官方代码仓库 · FtcRobotController",
+    "tags": ["Java", "SDK", "GitHub"],
+    "body": "先读仓库首页的版本说明，核对当前项目使用的 SDK。搜索 Concept 或 Sensor 开头的示例，从类上方的注释找出需要的设备。\n\n读示例时先找初始化和等待开始的位置，再看循环内每次读取了什么、显示了什么。把设备名称和自己的配置逐个对照后再改写。",
+    "url": "https://github.com/FIRST-Tech-Challenge/FtcRobotController"
+  },
+  {
+    "id": "ftc-docs",
+    "kind": "resource",
+    "category": "工具推荐",
+    "title": "FTC 官方技术文档",
+    "tags": ["编程", "硬件", "工具"],
+    "body": "第一次设置控制系统时，先查 Getting Started。想比较编程方式，可以分别查 Blocks、OnBot Java 和 Android Studio。遇到设备配置问题，按具体设备名称搜索，再核对文档适用的版本。",
+    "url": "https://ftc-docs.firstinspires.org/"
+  },
+  {
+    "id": "faq-first",
+    "kind": "resource",
+    "category": "FAQ",
+    "title": "没有机器人，能先做哪些练习？",
+    "body": "可以先试摇杆输入练习，在电脑上给函数传入几组数字，预测结果再运行。更喜欢机械的话，可以用纸板做两块带孔的连接板，用同一张尺寸图检查孔能否对齐。",
+    "related": "stick-input"
+  },
+  {
+    "id": "faq-files",
+    "kind": "resource",
+    "category": "FAQ",
+    "title": "想改零件尺寸，应该拿源文件还是 STL？",
+    "body": "优先找保留尺寸参数的源文件。比如连接板源文件里的 pitch 直接控制孔距。STL 主要记录表面三角形，通常已经没有草图约束和尺寸关系。导入切片软件后用一个已知尺寸核对缩放比例。",
+    "related": "hole-spacing"
+  },
+  {
+    "kind": "tool",
+    "id": "rubber-band",
+    "title": "Onshape 皮筋生成器",
+    "body": "调节两轮的直径、中心距和皮筋厚度，预览皮筋沿轮缘闭合的形状。"
+  },
+  {
+    "kind": "merch",
+    "id": "team-shirt",
+    "title": "队服",
+    "category": "队服"
+  },
+  {
+    "kind": "merch",
+    "id": "team-pin",
+    "title": "徽章",
+    "category": "徽章"
+  },
+  {
+    "kind": "merch",
+    "id": "team-sticker",
+    "title": "贴纸",
+    "category": "贴纸"
+  }
+]

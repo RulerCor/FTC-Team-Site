@@ -77,6 +77,7 @@ export async function settings(demo = false): Promise<Settings> {
       host: '127.0.0.1',
       apiOrigin: `http://127.0.0.1:${port}`,
       port,
+      webOrigin: 'http://127.0.0.1:5173',
       database: 'memory://',
       features,
       oidc: [],

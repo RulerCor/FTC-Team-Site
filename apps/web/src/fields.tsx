@@ -1,0 +1,528 @@
+import { useEffect, useState } from 'react';
+import { ArrowUp, ArrowDown, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { api, labels, type Page, type Site, type Reference } from './api';
+export type ListItem = {
+  id: string;
+  kind: string;
+  title: string;
+  state: string;
+  review: string;
+  online: boolean;
+  path: string;
+};
+export type Target = { type: string; id?: string; name?: string; url?: string };
+type Button = { label: string; target?: Target; hidden?: boolean };
+type Section = {
+  id: string;
+  type: string;
+  heading?: string;
+  body?: string;
+  hidden?: boolean;
+  buttons?: Button[];
+  links?: Button[];
+  mode?: string;
+  image?: { assetId: string };
+  limit?: number;
+};
+export type Draft = {
+  kind: string;
+  title: string;
+  summary?: string;
+  slug?: string;
+  blocks?: Section[];
+  slot?: string;
+  header?: Button[];
+  footer?: Button[];
+  visibility?: string;
+  source?: Target & { assetId?: string };
+  enabled?: boolean;
+  tags?: string[];
+  coverId?: string;
+  [field: string]: unknown;
+};
+export type Asset = {
+  id: string;
+  filename: string;
+  media_type: string;
+  scopes: string[];
+  status: string;
+  version: number;
+};
+export function blank(kind: string): Draft {
+  const base = { kind, title: '' };
+  if (['page', 'post', 'season'].includes(kind))
+    return { ...base, blocks: [{ id: crypto.randomUUID(), type: 'text', body: '' }] };
+  if (kind === 'resource') return { ...base, visibility: 'team' };
+  return base;
+}
+export function useTask() {
+  const [busy, set] = useState(false),
+    [error, fail] = useState('');
+  return {
+    busy,
+    error,
+    async run(fn: () => Promise<void>) {
+      if (busy) return;
+      set(true);
+      fail('');
+      try {
+        await fn();
+      } catch (e) {
+        fail((e as Error).message);
+      } finally {
+        set(false);
+      }
+    },
+  };
+}
+export function useDirty(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const stop = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', stop);
+    return () => window.removeEventListener('beforeunload', stop);
+  }, [dirty]);
+}
+function useOptions<T>(url: string | null) {
+  const [options, fill] = useState<T[]>([]);
+  useEffect(() => {
+    if (!url) return;
+    const c = new AbortController();
+    async function load() {
+      const all: T[] = [];
+      for (let page = 1; ; page++) {
+        const data = await api<Page<T>>(url + `&limit=50&page=${page}`, undefined, 'GET', c.signal);
+        all.push(...data.items);
+        if (all.length >= data.total || !data.items.length) break;
+      }
+      if (!c.signal.aborted) fill(all);
+    }
+    load().catch(() => {});
+    return () => c.abort();
+  }, [url]);
+  return options;
+}
+function shift<T>(list: T[], i: number, step: number) {
+  const next = list.slice();
+  next.splice(i + step, 0, ...next.splice(i, 1));
+  return next;
+}
+function Sort<T extends { hidden?: boolean }>({
+  list,
+  i,
+  change,
+  hide = true,
+}: {
+  list: T[];
+  i: number;
+  change: (next: T[]) => void;
+  hide?: boolean;
+}) {
+  return (
+    <div className="row sort">
+      <button className="icon" aria-label="上移" disabled={!i} onClick={() => change(shift(list, i, -1))}>
+        <ArrowUp />
+      </button>
+      <button
+        className="icon"
+        aria-label="下移"
+        disabled={i === list.length - 1}
+        onClick={() => change(shift(list, i, 1))}
+      >
+        <ArrowDown />
+      </button>
+      {hide && (
+        <button
+          className="row"
+          onClick={() => change(list.map((a, j) => (j === i ? { ...a, hidden: !a.hidden } : a)))}
+        >
+          {list[i].hidden ? (
+            <>
+              <EyeOff />
+              已隐藏
+            </>
+          ) : (
+            <>
+              <Eye />
+              显示中
+            </>
+          )}
+        </button>
+      )}
+      <button
+        className="icon"
+        aria-label="移除"
+        onClick={() => {
+          if (confirm('从草稿中移除此项？保存前可刷新放弃修改。')) change(list.filter((_, j) => j !== i));
+        }}
+      >
+        <Trash2 size={19} />
+      </button>
+    </div>
+  );
+}
+function LinkEditor({
+  title,
+  items = [],
+  docs,
+  change,
+  menu = false,
+  max = 16,
+}: {
+  title: string;
+  items?: Button[];
+  docs: ListItem[];
+  change: (b: Button[]) => void;
+  menu?: boolean;
+  max?: number;
+}) {
+  return (
+    <div className="stack">
+      <strong>{title}</strong>
+      {items.map((item, i) => {
+        const t = item.target;
+        const set = (patch: Partial<Button>) =>
+          change(items.map((a, j) => (i === j ? { ...a, ...patch } : a)));
+        return (
+          <div className="row order" key={i}>
+            <input
+              aria-label="显示文字"
+              placeholder="显示文字"
+              value={item.label}
+              onChange={(e) => set({ label: e.target.value })}
+            />
+            <select
+              aria-label="链接到"
+              value={t?.name || t?.id || t?.type || ''}
+              onChange={(e) => {
+                const v = e.target.value;
+                set({
+                  target:
+                    v === 'external'
+                      ? { type: v, url: '' }
+                      : v.includes('-')
+                        ? {
+                            type: docs.find((d) => d.id === v)?.kind === 'action' ? 'action' : 'internal',
+                            id: v,
+                          }
+                        : { type: 'collection', name: v },
+                });
+              }}
+            >
+              <option disabled value="">
+                选择目标
+              </option>
+              {['home', 'posts', 'members', 'resources', 'seasons'].map((n) => (
+                <option key={n} value={n}>
+                  {labels[n] || '首页'}
+                </option>
+              ))}
+              {docs
+                .filter((d) => d.path || d.kind === 'action')
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.title}
+                  </option>
+                ))}
+              <option value="external">外部链接</option>
+            </select>
+            {t?.type === 'external' && (
+              <input
+                aria-label="外链地址"
+                placeholder="https://"
+                value={t.url}
+                onChange={(e) => set({ target: { ...t, url: e.target.value } })}
+              />
+            )}
+            <Sort list={items} i={i} hide={menu} change={change} />
+          </div>
+        );
+      })}
+      {items.length < max && (
+        <button
+          className="btn outline"
+          onClick={() => change([...items, { label: '', target: { type: 'collection', name: 'home' } }])}
+        >
+          ＋ 添加{title}
+        </button>
+      )}
+    </div>
+  );
+}
+export function Fields({
+  data: d,
+  change,
+  site,
+  isNew,
+}: {
+  data: Draft;
+  change: (next: Draft) => void;
+  site: Site;
+  isNew: boolean;
+}) {
+  const k = d.kind,
+    doc = !!d.blocks,
+    assets = useOptions<Asset>(doc || k === 'resource' ? '/editor/assets?status=approved' : null),
+    docs = useOptions<ListItem>(k === 'menu' || doc || k === 'resource' ? '/editor/documents?' : null).filter(
+      (a) => a.online,
+    );
+  const set = (patch: Partial<Draft>) => change({ ...d, ...patch });
+  const field = (name: string, label: string, type = 'text') => (
+    <label>
+      {label}
+      <input
+        value={String(d[name] ?? '')}
+        type={type}
+        onChange={(e) => set({ [name]: e.target.value || undefined })}
+      />
+    </label>
+  );
+  const ref = (name: string, title: string, options: Reference[]) => (
+    <label>
+      {title}
+      <select value={String(d[name] || '')} onChange={(e) => set({ [name]: e.target.value || undefined })}>
+        <option value="">不指定</option>
+        {options.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const asset = (scope: string, title: string, id: string | undefined, select: (id: string) => void) => (
+    <label>
+      {title}
+      <select value={id || ''} onChange={(e) => select(e.target.value)}>
+        <option value="">不使用</option>
+        {id && !assets.some((a) => a.id === id && a.scopes.includes(scope)) && (
+          <option value={id}>原素材（待核验）</option>
+        )}
+        {assets
+          .filter((a) => a.scopes.includes(scope))
+          .map((a) => (
+            <option value={a.id} key={a.id}>
+              {a.filename}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+  const blocks = d.blocks || [];
+  return (
+    <>
+      <label>
+        标题
+        <input value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={160} />
+      </label>
+      {['post', 'page', 'profile', 'season', 'site', 'resource'].includes(k) && (
+        <label>
+          简介
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={d.summary || ''}
+            onChange={(e) => set({ summary: e.target.value })}
+          />
+        </label>
+      )}
+      <div className="fields">
+        {k === 'site' && (
+          <>
+            {field('teamNumber', '队号')}
+            {field('contact', '公共邮箱')}
+          </>
+        )}
+        {k === 'page' && isNew && (
+          <label>
+            页面位置
+            <select value={d.slot || 'custom'} onChange={(e) => set({ slot: e.target.value })}>
+              {Object.entries({
+                custom: '自定义页面',
+                home: '首页',
+                about: '关于战队',
+                join: '加入我们',
+                partners: '合作伙伴',
+                privacy: '隐私说明',
+                resources: '资料分享',
+                members: '队员介绍',
+              }).map(([v, t]) => (
+                <option key={v} value={v}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(doc || k === 'resource' || k === 'profile') &&
+          (!d.slot || d.slot === 'custom') &&
+          field('slug', '网址尾段（英文小写、数字或短横线，可留空）')}
+        {doc && asset(k, '已获许可的封面', d.coverId, (id) => set({ coverId: id || undefined }))}
+        {k === 'post' && (
+          <>
+            {field('byline', '署名')}
+            {ref('categoryId', '文章分类', site.categories)}
+            {ref(
+              'targetPageId',
+              '同时发布到带定向列表的页面',
+              docs.filter((a) => a.kind === 'page'),
+            )}
+          </>
+        )}
+        {(k === 'post' || k === 'resource') &&
+          site.features.seasons &&
+          ref(
+            'seasonId',
+            '所属赛季',
+            docs.filter((a) => a.kind === 'season'),
+          )}
+        {k === 'season' && (
+          <>
+            {field('starts', '开始日期', 'date')}
+            {field('ends', '结束日期', 'date')}
+          </>
+        )}
+        {k === 'profile' && field('role', '公开分工')}
+        {k === 'action' && (
+          <>
+            {field('url', '目标网址')}
+            {field('closedText', '关闭提示')}
+            <label>
+              状态
+              <select
+                value={d.enabled ? 'on' : 'off'}
+                onChange={(e) => set({ enabled: e.target.value === 'on' })}
+              >
+                <option value="off">关闭</option>
+                <option value="on">启用</option>
+              </select>
+            </label>
+          </>
+        )}
+        {k === 'resource' && (
+          <>
+            <label>
+              可见范围
+              <select value={d.visibility} onChange={(e) => set({ visibility: e.target.value })}>
+                <option value="team">仅队内</option>
+                <option value="public">所有访客</option>
+              </select>
+            </label>
+            {field('category', '资料分类')}
+            {field('credit', '来源 / 作者')}
+            {field('versionLabel', '版本号')}
+            {field('license', '许可或使用条件')}
+            {asset('file-' + d.visibility, '已获许可的文件', d.source?.assetId, (id) =>
+              set({ source: id ? { type: 'file', assetId: id } : undefined }),
+            )}
+            {!d.source?.assetId && (
+              <label>
+                或填写 HTTPS 外链
+                <input
+                  value={d.source?.url || ''}
+                  onChange={(e) =>
+                    set({ source: e.target.value ? { type: 'external', url: e.target.value } : undefined })
+                  }
+                />
+              </label>
+            )}
+          </>
+        )}
+      </div>
+      {k === 'menu' &&
+        (['header', 'footer'] as const).map((a) => (
+          <LinkEditor
+            key={a}
+            menu
+            docs={docs}
+            title={a === 'header' ? '顶部导航' : '页脚导航'}
+            items={d[a]}
+            change={(items) => set({ [a]: items })}
+          />
+        ))}
+      {blocks.map((b, i) => {
+        const update = (patch: Partial<Section>) =>
+          set({ blocks: blocks.map((x) => (x === b ? { ...b, ...patch } : x)) });
+        const hero = b.type === 'hero',
+          text = b.type === 'text';
+        return (
+          <div className="unit stack" key={b.id}>
+            <div className="split">
+              <b>
+                {i + 1} / {labels[b.type] || (hero ? '主视觉' : text ? '图文' : b.type)}
+              </b>
+              <Sort list={blocks} i={i} change={(blocks) => set({ blocks })} />
+            </div>
+            {!b.hidden && (
+              <>
+                {b.type !== 'action' && (
+                  <label>
+                    区块标题
+                    <input value={b.heading || ''} onChange={(e) => update({ heading: e.target.value })} />
+                  </label>
+                )}
+                {(text || hero) && (
+                  <>
+                    <label>
+                      正文
+                      <textarea
+                        rows={hero ? 3 : 8}
+                        value={b.body || ''}
+                        onChange={(e) => update({ body: e.target.value })}
+                      />
+                    </label>
+                    {asset(k, '配图', b.image?.assetId, (id) =>
+                      update({ image: id ? { assetId: id } : undefined }),
+                    )}
+                    <LinkEditor
+                      title="按钮"
+                      docs={docs}
+                      max={hero ? 2 : 24}
+                      items={hero ? b.buttons : b.links}
+                      change={(items) => update(hero ? { buttons: items } : { links: items })}
+                    />
+                  </>
+                )}
+                {b.type === 'posts' && k === 'page' && (
+                  <label>
+                    文章来源
+                    <select value={b.mode || 'all'} onChange={(e) => update({ mode: e.target.value })}>
+                      <option value="all">全部文章</option>
+                      <option value="assigned">只显示发到本页的文章</option>
+                      <option value="current">当前赛季</option>
+                      {b.mode === 'fixed' && <option value="fixed">指定赛季</option>}
+                    </select>
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+      {doc && (
+        <div className="row">
+          {Object.entries({
+            text: '图文',
+            hero: '主视觉',
+            posts: '文章列表',
+            members: '队员',
+            resources: '资料',
+          })
+            .filter(([type]) => site.features[type] !== false)
+            .map(([type, title]) => (
+              <button
+                className="btn outline"
+                key={type}
+                onClick={() => set({ blocks: [...blocks, { id: crypto.randomUUID(), type }] })}
+              >
+                ＋ {title}
+              </button>
+            ))}
+        </div>
+      )}
+    </>
+  );
+}

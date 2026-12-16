@@ -39,7 +39,7 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
   await send('/auth/demo', { as: 'owner' });
   await live({
     kind: 'site',
-    title: 'FTC #8347 · 演示站',
+    title: 'FTC 机器人战队 · 演示站',
     summary: '以下为合成样例，不代表真实队史或人员。',
     teamNumber: '8347',
     contact: 'team@example.org',
@@ -62,6 +62,30 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     seasonId = season.id;
     await send('/editor/current-season', { expectedVersion: 0, seasonId }, 'PUT');
   }
+  const about = await live({
+    kind: 'page',
+    slot: 'about',
+    title: '关于战队',
+    summary: 'FIRST 科技挑战赛（FTC）机器人战队演示站。',
+    blocks: [
+      {
+        type: 'text',
+        heading: '从第一次比赛出发',
+        body: '在 FIRST 科技挑战赛中，学生们共同设计、制造和编程，让机器人在自主阶段和手动控制阶段完成赛季任务。每个赛季从解读规则开始，一直到机器人走上赛场。',
+      },
+      {
+        type: 'text',
+        heading: '关于这份档案',
+        body: '这里收录赛季、工程记录与共享资料。当前为本地演示，赛季、文章、队员和资料均为合成样例。',
+        links: [
+          {
+            label: 'FIRST 官方赛事页',
+            target: { type: 'external', url: 'https://ftc-events.firstinspires.org/' },
+          },
+        ],
+      },
+    ],
+  });
   const topic = await live({
     kind: 'page',
     title: '工程开放日 · 示例',
@@ -88,6 +112,27 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
       },
     ],
   });
+  for (const [title, slug, body] of [
+    [
+      '从草图到原型：如何组织一次设计评审',
+      'design-review',
+      '带上任务限制、草图和可运行的原型。评审时先演示动作，再把不同方案放在相同条件下比较，最后记录下一轮要验证的假设。',
+    ],
+    [
+      '自动阶段调试：把一段路线拆成三个问题',
+      'route-testing',
+      '起点是否一致？转弯后角度是否准确？终点偏差是否可重复？对每一段单独记录数据，再回到整条路线复测。',
+    ],
+  ])
+    await live({
+      kind: 'post',
+      title,
+      slug,
+      categoryId: category.id,
+      seasonId,
+      byline: '工程组 · 示例',
+      blocks: [{ type: 'text', body }],
+    });
   if (features.members) {
     const person = await send<{ id: string }>('/archive/members', {
       name: '合成队员 01',
@@ -183,9 +228,17 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
   await live({
     kind: 'page',
     slot: 'home',
-    title: '首页 · 合成演示',
+    title: '首页',
     blocks: [
-      { type: 'hero', heading: 'FTC #8347 演示站', body: '这里展示的是示例数据，并非队伍实际经历。' },
+      {
+        type: 'hero',
+        heading: 'FTC Robotics',
+        body: 'FIRST 科技挑战赛机器人战队',
+        buttons: [
+          { label: '了解战队', target: { type: 'internal', id: about.id } },
+          ...(seasonId ? [{ label: '赛季档案', target: { type: 'collection', name: 'seasons' } }] : []),
+        ],
+      },
       { type: 'posts', heading: '近期动态' },
       ...(features.members ? [{ type: 'members', heading: '队员' }] : []),
       ...(features.resources ? [{ type: 'resources', heading: '分享资料' }] : []),
@@ -194,13 +247,14 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
   const entry = (label: string, name: string) => ({ label, target: { type: 'collection', name } });
   await live({
     kind: 'menu',
+    footer: [{ label: '开放日 · 示例', target: { type: 'internal', id: topic.id } }],
     header: [
       entry('首页', 'home'),
-      entry('动态', 'posts'),
-      { label: '开放日', target: { type: 'internal', id: topic.id } },
-      ...(features.seasons ? [entry('赛季', 'seasons')] : []),
-      ...(features.members ? [entry('队员', 'members')] : []),
-      ...(features.resources ? [entry('分享资料', 'resources')] : []),
+      { label: '关于战队', target: { type: 'internal', id: about.id } },
+      ...(features.seasons ? [entry('赛季档案', 'seasons')] : []),
+      entry('战队动态', 'posts'),
+      ...(features.members ? [entry('队员介绍', 'members')] : []),
+      ...(features.resources ? [entry('资料分享', 'resources')] : []),
     ],
   });
   await send('/auth/logout', {});

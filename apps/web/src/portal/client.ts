@@ -1,0 +1,35 @@
+import type { Entry } from './model';
+export type Wall = { id: string; kind: string; text: string; reply: string };
+export type PublicData = { items: Entry[]; wall: Wall[] };
+export type Row = { id: string; visible: number; revision: number; data: Entry; author: string };
+export type User = { name: string; role: string };
+export type Letter = {
+  id: string;
+  created: number;
+  data: { kind: string; ref: string; answers: string[]; contact: string; allow: boolean };
+  status: string;
+  reply: string;
+  shared: number;
+};
+export type Desk = {
+  user: User;
+  users: User[];
+  pages: Row[];
+  inbox: Letter[];
+  invites: { digest: string; role: string; expiry: number }[];
+  audit: { time: number; actor: string; action: string; target: string }[];
+};
+export async function request<T>(action: string, data?: unknown): Promise<T> {
+  const file = data instanceof File;
+  const response = await fetch('/portal/' + action, {
+    method: data === undefined ? 'GET' : 'POST',
+    headers: { 'X-Portal': '1', ...(file ? {} : { 'Content-Type': 'application/json' }) },
+    body: file ? data : JSON.stringify(data),
+    cache: 'no-store',
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error || '服务无响应，请稍后再试');
+  return result;
+}
+export const reason = (e: unknown) =>
+  e instanceof TypeError ? '连接中断，结果待核对。请恢复网络后重试。' : (e as Error).message;

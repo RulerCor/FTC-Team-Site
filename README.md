@@ -1,14 +1,40 @@
 # FTC Team Site
 
-A headless website backend for robotics teams. Publish build stories, organize seasons and share resources without redeploying a frontend. A private roster and a separate public profile let a team keep its history without publishing every member’s details.
+The website and editorial workspace for robotics teams. Publish build stories, organize seasons and share resources without redeploying a frontend. A private roster and a separate public profile let a team keep its history without publishing every member’s details.
 
-面向机器人队伍的独立官网后端。编辑可以发布工程故事、整理历届赛季、更新共享资料，无需重新部署前端。队员档案与公开简介分开管理，保留队史不等于公开每位队员的信息。
+FTC 战队官网与内容工作台。编辑可以发布工程故事、整理历届赛季、更新共享资料，无需重新部署前端。队员档案与公开简介分开管理，保留队史不等于公开每位队员的信息。
 
-**API only · 仅提供 API** — Bring your own public website and editor. 本仓库不含访客网页或可视化编辑器。
+**[Website / 官网](apps/web) · [API](apps/api)** — The React client and Fastify service build independently. 前端与后端分别构建，使用同源 `/api/v1` 接口。
 
 [中文说明](#中文说明) · [OpenAPI 3.1](docs/backend/openapi.json) · [Configuration / 配置](apps/api/.env.example)
 
-## What you can build
+## Public portal / 公共站点
+
+Publish team profiles, match results, robot comparisons, articles and downloadable engineering files. Each outreach event has a stable QR page for registration, videos and follow-up material. Visitors can try the belt geometry tool, export DXF outlines and submit a project idea. Staff can moderate messages, manage invitations and withdraw public content.
+
+公开站点支持队员介绍、赛季与机器人对比、文章、工程资料、活动日历、课后资源和合作展示。访客可以扫码报名、在线试用皮筋工具并导出 DXF，还可以提出工程问题。管理员可以发出一次性邀请，分别授权编辑和收件。
+
+Use Node.js 24.12+ and pnpm 11. Run the following in the repository root. Keep the first invitation private and open it after the portal starts.
+
+使用 Node.js 24.12 以上版本和 pnpm 11。在仓库根目录运行以下命令。妥善保管首次开通链接，服务启动后打开链接创建管理员账号。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm portal:setup
+pnpm portal
+```
+
+[Public portal / 访客站点](http://127.0.0.1:15174/) · [Manage / 网站管理](http://127.0.0.1:15174/manage)
+
+- Edit the homepage for the team number, name, logo and background. Choose a season before adding robot versions, then link components to each version. Assign resources and videos to an event to populate its page. Navigation changes affect discoverability. Withdraw a record to remove public access.
+- 在「首页口号与主图」设置队号、队名、队标和背景。添加赛季后选择所属赛季建立机器人版本，再为各版添加同名机构。发布视频或资料时选择对应活动，活动页会自动收录。调整导航仅改变入口，停止公开请使用「撤下」。
+- The portal uses its own invitation accounts and SQLite store in `.data/portal`. Keep uploads and the database private. Only share approved content. Public messages require author consent and manual review. Inbox entries and public answers expire after 90 days. Merchandise is a showcase with inquiries.
+- 门户使用独立邀请账号与 SQLite 数据库，数据保存在 `.data/portal`。请保护数据库与附件，仅发布已获授权的资料。留言或问题须经提交者同意、队伍答复并审核后才能公开。来信与答复保留 90 天。周边栏目提供展示与咨询。
+- Run `pnpm test:portal` to exercise publishing, registration and moderation. The browser tests use installed Edge or Chrome. Local HTTP binds to loopback. Use HTTPS for public access. The separate Fastify application below provides OAuth, private rosters and editorial review. Accounts and records are independent.
+- 运行 `pnpm test:portal` 测试发布、报名与审核流程。浏览器测试需要已安装 Edge 或 Chrome。本地 HTTP 仅绑定回环地址，公开运行需启用 HTTPS。下方 Fastify 应用提供第三方登录、内部档案与稿件审核，两套应用的账号和数据相互独立。
+
+
+## Editorial API and client / 编辑系统与接口
 
 - **Publish once, reuse across pages.** Assign a post to an event or season, then show it on the homepage and in relevant collections. Preview drafts, detect conflicting edits and restore an older revision without immediately replacing the live page.
 - **Keep the roster private.** Record a member’s roles and contributions without creating a login. A public profile needs approval for its exact revision. Withdrawing that approval removes the profile from public listings and search.
@@ -23,6 +49,8 @@ Use **Node.js 24.12+** and **pnpm 11**. The demo uses an in-memory PGlite databa
 pnpm install --frozen-lockfile
 pnpm dev
 ```
+
+Open the [website](http://127.0.0.1:5173/). Choose 队员登录 → 管理者演示 to try the editor, then 我的账号 → 内容工作台.
 
 Open the [API index](http://127.0.0.1:8347/) or try these GET requests:
 
@@ -44,7 +72,7 @@ The API uses TypeScript, Fastify and Zod. Start with the [OpenAPI contract](docs
 | --- | --- |
 | `pnpm verify` | Check formatting and types, compile and run tests · 格式、类型、构建和测试 |
 | `pnpm openapi` | Regenerate the API contract · 重新生成接口契约 |
-| `pnpm build` | Compile the API · 编译后端 |
+| `pnpm build` | Build the API and website · 构建前后端 |
 | `pnpm start` | Start the configured persistent service · 启动已配置的持久服务 |
 | `pnpm ops help` | List migration, export and recovery commands · 查看迁移、导出和恢复命令 |
 
@@ -61,8 +89,16 @@ For a persistent site, use the [configuration example](apps/api/.env.example) an
 
 ### 本机试用与正式运行
 
-使用 Node.js 24.12 或更高版本及 pnpm 11。在仓库根目录依次运行 `pnpm install --frozen-lockfile`、`pnpm dev`，打开 [API 入口](http://127.0.0.1:8347/)。演示使用内存数据库和虚构样例，无需额外配置。只在本机试用，不要录入真实资料，停止进程后数据清空。
+使用 Node.js 24.12 或更高版本及 pnpm 11。在仓库根目录依次运行 `pnpm install --frozen-lockfile`、`pnpm dev`，打开[官网](http://127.0.0.1:5173/)。右上角「队员登录 → 管理者演示」，再进「我的账号 → 内容工作台」。接口见 [API 入口](http://127.0.0.1:8347/)。演示使用内存数据库和虚构样例，无需额外配置。只在本机试用，不要录入真实资料，停止进程后数据清空。
 
 要对比公开和队内资料，可在同一 HTTP 客户端向 `POST /api/v1/auth/demo` 发送 JSON `{"as":"member"}`，带上请求头 `X-Site-Request: 1`，保留返回的 Cookie，再请求 `GET /api/v1/team/resources`。普通开发与生产模式均不提供演示登录。
 
 构建持久站点时，参考[配置样例](apps/api/.env.example)，不要提交真实配置。回调地址为 `{API_ORIGIN}/api/v1/auth/{provider}/callback`。首次启动需预置两位使用不同身份来源的管理员。正式运行需要 HTTPS、PostgreSQL、GitHub OAuth、独立 OIDC 来源和持久化的撤销清单。配置完成后依次运行 `pnpm build`、`pnpm start`。上传格式校验不代替安全扫描，发布附件前请复核内容与许可。
+
+### Website hosting / 前端托管
+
+Serve `apps/web/dist` with an index.html fallback for frontend routes. Proxy `/api` to the API service without caching and set `WEB_ORIGIN` and `API_ORIGIN` to the public HTTPS origin. `pnpm start` only runs the API. Never publish the demo server.
+
+构建后托管 `apps/web/dist`，前端路由回退至 `index.html`；优先将 `/api` 原样转发给 API 服务并关闭缓存。`WEB_ORIGIN` 和 `API_ORIGIN` 均设置为同一公开 HTTPS 源。`pnpm start` 仅启动 API，不要把演示服务暴露到公网。
+
+Run `pnpm test:web` for an isolated browser smoke test with installed Edge (Windows) or Chrome (other platforms). 浏览器测试另起临时数据库和 15173 端口，不改动开发数据。

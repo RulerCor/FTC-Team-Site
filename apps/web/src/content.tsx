@@ -1,0 +1,436 @@
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  Download,
+  MapPin,
+  ChevronRight,
+  LockKeyhole,
+} from 'lucide-react';
+import {
+  date,
+  labels,
+  path,
+  query,
+  useApi,
+  type Site,
+  type Media,
+  type Block,
+  type Content,
+  type Page,
+} from './api';
+import { Notice, Target, Pager, SearchBox } from './shell';
+export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; city?: string }) {
+  const cosmic = b.heading?.trim().toLowerCase() === 'ftc robotics';
+  return (
+    <section className="hero">
+      <img
+        fetchPriority="high"
+        className="universe"
+        style={
+          b.image?.focus
+            ? { objectPosition: `${b.image.focus.x * 100}% ${b.image.focus.y * 100}%` }
+            : undefined
+        }
+        src={b.image?.url || '/singularity.webp'}
+        alt={b.image?.alt || ''}
+      />
+      <div className="shade" />
+      <div className="wrap cockpit">
+        <div className="intro">
+          <div className="call">
+            <i />
+            FTC TEAM {site.site?.teamNumber || '0000'}
+          </div>
+          <h1 className={cosmic ? 'cosmic' : ''}>
+            {cosmic ? (
+              <>
+                FTC
+                <br />
+                Robotics
+              </>
+            ) : (
+              b.heading
+            )}
+          </h1>
+          <p>{b.body}</p>
+          <div className="row actions">
+            {b.buttons?.map((l, i) => (
+              <Target key={i} link={l} className={'btn ' + (i ? 'glass' : 'signal')}>
+                {l.label}
+                {i ? <ChevronRight size={20} /> : <ArrowUpRight size={22} />}
+              </Target>
+            ))}
+          </div>
+        </div>
+        <div className="flight">
+          <a href="#feed" aria-label="浏览下方内容">
+            <ArrowDown size={19} />
+            向下探索
+          </a>
+          <span className="rule" />
+          {city && (
+            <span className="location">
+              <MapPin size={17} />
+              {city}
+            </span>
+          )}
+          <b className="hatch" />
+        </div>
+      </div>
+      {b.image?.credit && <span className="credit">{b.image.credit}</span>}
+    </section>
+  );
+}
+function Picture({ m }: { m: Media }) {
+  return (
+    <figure>
+      <img src={m.url} alt={m.alt} loading="lazy" />
+      {(m.caption || m.credit) && (
+        <figcaption>{[m.caption, m.credit].filter(Boolean).join(' · ')}</figcaption>
+      )}
+    </figure>
+  );
+}
+export function Rows({ items }: { items: Content[] }) {
+  return (
+    <div className="entries">
+      {items.map((c) => (
+        <a key={c.id} href={c.path} className="entry">
+          {c.cover && <img src={c.cover.thumbnail} alt={c.cover.alt} loading="lazy" />}
+          <div className="stamp">
+            {c.kind === 'post'
+              ? date(c.publishedAt)
+              : c.kind === 'season'
+                ? c.starts?.slice(0, 4)
+                : c.role || labels[c.kind]}
+            {c.visibility === 'team' && <LockKeyhole size={18} />}
+          </div>
+          <div>
+            <h3>{c.title}</h3>
+            <div className="row">
+              {[
+                c.current ? '本赛季' : '',
+                c.versionLabel,
+                typeof c.category === 'string' ? c.category : c.category?.title,
+                c.season?.title,
+                ...(c.skills || []),
+                ...(c.tags || []),
+              ]
+                .filter(Boolean)
+                .map((v, i) => (
+                  <span key={i}>{v}</span>
+                ))}
+            </div>
+          </div>
+          <ArrowUpRight className="go" />
+        </a>
+      ))}
+    </div>
+  );
+}
+export function Blocks({ blocks, site }: { blocks: Block[]; site: Site }) {
+  return (
+    <>
+      {blocks.map((b) => {
+        const more = ['posts', 'members', 'resources'].includes(b.type) && b.more !== false;
+        const filter = new URLSearchParams(b.filter).toString();
+        return (
+          <section className="piece" key={b.id}>
+            {(b.heading || more) && (
+              <div className="split">
+                <h2>{b.heading || labels[b.type]}</h2>
+                {more && (
+                  <a href={'/' + b.type + (filter ? '?' + filter : '')}>
+                    查看全部 <ArrowRight size={20} />
+                  </a>
+                )}
+              </div>
+            )}
+            {b.items && <Rows items={b.items} />}
+            {b.body && <p className={'copy ' + b.style}>{b.body}</p>}
+            {b.image && <Picture m={b.image} />}
+            {b.images && (
+              <div className="gallery">
+                {b.images.map((m, i) => (
+                  <Picture key={i} m={m} />
+                ))}
+              </div>
+            )}
+            {(b.buttons || b.links || b.action) && (
+              <div className="row">
+                {(b.buttons || b.links || [b.action!]).map((l, i) => (
+                  <Target key={i} link={l} className="btn ink" />
+                ))}
+              </div>
+            )}
+            {b.entries?.map((e, i) => (
+              <div key={i} className="fact">
+                <b>
+                  {e.date} {e.title} {e.value}
+                  {e.unit}
+                </b>
+                <p>
+                  {e.detail} {e.method}
+                </p>
+                {e.source && (
+                  <a href={e.source}>
+                    查看来源 <ArrowUpRight size={16} />
+                  </a>
+                )}
+              </div>
+            ))}
+            {![
+              'hero',
+              'text',
+              'posts',
+              'members',
+              'resources',
+              'gallery',
+              'cards',
+              'facts',
+              'action',
+            ].includes(b.type) && <p>此内容需要新版页面支持，请联系 {site.site?.contact || '战队'}。</p>}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+function Mast({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div className="mast">
+      <div className="wrap">
+        <div className="call">
+          <i />
+          {subtitle}
+        </div>
+        <h1>{title}</h1>
+      </div>
+    </div>
+  );
+}
+export function Article({
+  content: c,
+  site,
+  preview = false,
+}: {
+  content: Content;
+  site: Site;
+  preview?: boolean;
+}) {
+  const hero = c.slot === 'home' && c.blocks?.[0]?.type === 'hero' && c.blocks[0];
+  return (
+    <>
+      {hero && <Hero block={hero} site={site} />}
+      {!hero && (
+        <Mast
+          title={c.title}
+          subtitle={
+            c.kind === 'page'
+              ? 'FTC TEAM ' + (site.site?.teamNumber || '0000')
+              : labels[c.kind] + (c.visibility === 'team' ? ' · 仅限队内' : '')
+          }
+        />
+      )}
+      <div id="feed" className={'wrap paper ' + (hero ? '' : 'article')}>
+        {!hero && (
+          <>
+            <div className="row">
+              {c.kind === 'post' && (
+                <span>
+                  {c.byline} · {date(c.publishedAt)}
+                </span>
+              )}
+              {c.season && <a href={c.season.path}>{c.season.title}</a>}
+              {c.starts && (
+                <b>
+                  {c.starts} — {c.ends}
+                </b>
+              )}
+              {c.role && (
+                <b>
+                  {c.role} · {c.alumni ? '往届队员' : '在队'}
+                </b>
+              )}
+              {(c.skills || c.tags)?.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+            </div>
+            {c.summary &&
+              !c.blocks?.some((b) => b.type === 'text' && b.body?.trim().startsWith(c.summary)) && (
+                <p className="lead">{c.summary}</p>
+              )}
+            {c.cover && <Picture m={c.cover} />}
+          </>
+        )}
+        {c.kind === 'resource' && (
+          <section className="piece stack">
+            <strong>
+              版本 {c.versionLabel} · {c.credit} · {c.license}
+            </strong>
+            {c.file && (
+              <details>
+                <summary>文件信息 · {c.file.size.toLocaleString()} 字节</summary>
+                {c.file.mime} · SHA256: {c.file.sha256}
+              </details>
+            )}
+            {!preview && (
+              <a className="btn signal" href={c.download}>
+                {c.externalHost ? '前往 ' + c.externalHost : '下载资料'}
+                {c.externalHost ? <ArrowUpRight /> : <Download />}
+              </a>
+            )}
+          </section>
+        )}
+        {c.seasons?.map((s) => (
+          <section className="piece" key={s.season.id}>
+            <h3>
+              <a href={s.season.path}>
+                {s.season.title} · {s.group} / {s.role}
+              </a>
+            </h3>
+            <p>{s.contribution}</p>
+          </section>
+        ))}
+        {c.robots?.map((r, i) => (
+          <section className="piece" key={i}>
+            <h3>
+              {r.title} · {r.version}
+            </h3>
+            <p>{r.description}</p>
+            {r.image && <Picture m={r.image} />}
+          </section>
+        ))}
+        {c.events?.map((e, i) => (
+          <a className="row" key={i} href={e.source}>
+            {e.date} · {e.title} · {e.level} · {e.result}
+            <ArrowUpRight />
+          </a>
+        ))}
+        <Blocks blocks={c.blocks?.slice(hero ? 1 : 0) || []} site={site} />
+        {!!c.related?.length && (
+          <section className="piece">
+            <h2>相关阅读</h2>
+            <Rows items={c.related} />
+          </section>
+        )}
+        {!!c.highlights?.length && (
+          <section className="piece">
+            <h2>代表作品</h2>
+            <Rows items={c.highlights} />
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+export function Collection({ site, signed }: { site: Site; signed: boolean }) {
+  const kind = path.slice(1),
+    search = kind === 'search',
+    res = kind === 'resources',
+    members = kind === 'members',
+    posts = kind === 'posts',
+    team = res && query.has('team') && signed;
+  const filters = new URLSearchParams(query);
+  filters.delete('team');
+  for (const [k, v] of [...filters]) if (!v) filters.delete(k);
+  if (team) filters.set('visibility', 'team');
+  const list = useApi<Page<Content>>(
+    search && !query.get('q') ? null : (team ? '/team' : '') + path + '?' + filters,
+  );
+  const extra = useApi<Content>(res || members ? '/resolve?path=' + path : null).value;
+  const seasons = useApi<Page<Content>>(
+    !search && kind !== 'seasons' && site.features.seasons ? '/seasons?limit=50' : null,
+  ).value;
+  const select = (name: string, title: string, options?: [string, string][]) =>
+    options?.length ? (
+      <select aria-label={title} name={name} defaultValue={query.get(name) || ''}>
+        <option value="">{title}</option>
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    ) : null;
+  const facet = (key: string) => list.value?.facets?.[key]?.map((v): [string, string] => [v, v]);
+  return (
+    <>
+      <Mast title={labels[kind]} subtitle={'FTC TEAM ' + (site.site?.teamNumber || '0000')} />
+      <div className="wrap paper">
+        {extra?.summary && <p className="lead">{extra.summary}</p>}
+        {extra && <Blocks site={site} blocks={extra.blocks?.filter((b) => b.type !== kind) || []} />}
+        {res && signed && (
+          <div className="row">
+            <a className={'btn ' + (!team ? 'ink' : 'outline')} href="/resources">
+              公开资料
+            </a>
+            <a className={'btn ' + (team ? 'ink' : 'outline')} href="/resources?team=1">
+              队内资料
+            </a>
+          </div>
+        )}
+        {search ? (
+          <SearchBox />
+        ) : (
+          <form className="row filters">
+            {team && <input type="hidden" name="team" value="1" />}
+            {query.get('targetPageId') && (
+              <input type="hidden" name="targetPageId" value={query.get('targetPageId')!} />
+            )}
+            <input
+              name="q"
+              type="search"
+              maxLength={100}
+              defaultValue={query.get('q') || ''}
+              aria-label="关键词"
+              placeholder={'搜索' + labels[kind]}
+            />
+            {select(
+              'seasonId',
+              '所有赛季',
+              seasons?.items.map((s) => [s.id, s.title]),
+            )}
+            {posts &&
+              select(
+                'categoryId',
+                '所有分类',
+                site.categories.map((c) => [c.id, c.title]),
+              )}
+            {members && (
+              <>
+                {select('group', '所有组别', facet('groups'))}
+                {select('skill', '所有技能', facet('skills'))}
+                {select('status', '所有队员', [
+                  ['active', '在队'],
+                  ['alumni', '往届'],
+                ])}
+              </>
+            )}
+            {res && (
+              <>
+                {select('category', '所有分类', facet('categories'))}
+                {select('tag', '所有标签', facet('tags'))}
+                {select('sort', '默认排序', [
+                  ['updated', '最近更新'],
+                  ['title', '标题排序'],
+                ])}
+              </>
+            )}
+            <button className="btn ink">筛选</button>
+            {query.size > Number(team) && <a href={path + (team ? '?team=1' : '')}>重置</a>}
+          </form>
+        )}
+        {list.value ? (
+          <>
+            {list.value.items.length ? <Rows items={list.value.items} /> : <p>没有符合条件的内容。</p>}
+            <Pager {...list.value} />
+          </>
+        ) : (
+          (!search || query.get('q')) && <Notice error={list.error} />
+        )}
+      </div>
+    </>
+  );
+}

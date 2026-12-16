@@ -6,16 +6,22 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @ftc/api dev",
+    "dev": "pnpm -r --parallel run dev",
     "start": "pnpm --filter @ftc/api start",
-    "build": "pnpm --filter @ftc/api build",
-    "check": "pnpm --filter @ftc/api check",
+    "build": "pnpm -r run build",
+    "check": "pnpm -r run check",
     "verify": "pnpm format:check && pnpm check && pnpm build && pnpm test",
-    "format:check": "prettier --check \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json",
+    "format:check": "prettier --check \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json \"apps/web/src/**/*.{ts,tsx,css}\" \"apps/web/*.{json,ts,html}\" \"apps/web/test/*.mjs\" \"apps/portal/*.{mjs,json}\"",
     "test": "pnpm --filter @ftc/api test",
     "openapi": "pnpm --filter @ftc/api openapi",
     "ops": "pnpm --filter @ftc/api ops",
-    "format": "prettier --write \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json"
+    "format": "prettier --write \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json \"apps/web/src/**/*.{ts,tsx,css}\" \"apps/web/*.{json,ts,html}\" \"apps/web/test/*.mjs\" \"apps/portal/*.{mjs,json}\"",
+    "dev:api": "pnpm --filter @ftc/api dev",
+    "test:web": "pnpm build && pnpm --filter @ftc/web smoke",
+    "build:landing": "pnpm --filter @ftc/web exec vite build --mode landing",
+    "portal": "pnpm build:landing && node apps/portal/server.mjs",
+    "test:portal": "node --test apps/portal/test.mjs && pnpm build:landing && pnpm --filter @ftc/web exec node --test test/portal.mjs",
+    "portal:setup": "node apps/portal/setup.mjs"
   },
   "devDependencies": {
     "prettier": "^3.10.3"
