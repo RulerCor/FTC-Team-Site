@@ -1,0 +1,125 @@
+.port-signin,
+.port-accounts {
+  font-size: max(1rem, 16px);
+  line-height: 1.5;
+  color: #131612;
+}
+
+.port-signin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 38rem;
+  background: #faf9f2;
+  border-top: 4px solid currentColor;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.port-signin h2,
+.port-accounts h2 {
+  font-size: clamp(1.625rem, 3vw, 2.25rem);
+  line-height: 1.2;
+}
+
+.port-signin :is(button, a),
+.port-accounts button {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  min-height: 44px;
+}
+
+.port-signin a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.port-signin input,
+.port-accounts :is(select, input) {
+  min-width: 0;
+  border: 1px solid currentColor;
+  border-radius: 0;
+}
+
+.port-signin .account-primary,
+.port-accounts .account-primary {
+  min-height: 50px;
+  padding: 0.75rem 1.2rem;
+  border-radius: 0;
+  text-decoration: none;
+  color: #131612;
+  background: var(--fire);
+  font-size: 1.125rem;
+}
+
+.port-signin .account-primary:disabled {
+  opacity: 1;
+  background: #e3e4db;
+}
+
+.port-signin button:hover:enabled,
+.port-signin a:hover,
+.port-accounts button:hover:enabled {
+  color: var(--fire);
+  background: #131612;
+}
+
+.account-verified {
+  border-left: 6px solid var(--fire);
+  padding-left: 0.75rem;
+  gap: 0.25rem;
+}
+
+.port-signin [role='alert'] {
+  color: #92230d;
+  font-weight: 700;
+}
+
+.port-signin input[aria-invalid='true'] {
+  border-color: #92230d;
+}
+
+.account-invite,
+.account-work {
+  padding-top: 0.75rem;
+  border-top: 1px solid currentColor;
+}
+
+.account-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.account-copy input {
+  flex: 1 1 16rem;
+}
+
+.account-copy p {
+  width: 100%;
+}
+.pass-field {
+  position: relative;
+}
+.pass-field input {
+  padding-right: 54px;
+}
+.pass-field button {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 44px;
+}
+.account-work button {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  background: var(--dark);
+  color: white;
+  min-height: 48px;
+}
+.port-signin .account-work button {
+  text-decoration: none;
+}

@@ -1,3 +1,10 @@
+export const defaultSections = [
+  { id: 'mechanical', name: '机械区' },
+  { id: 'electrical', name: '程电区' },
+  { id: 'outreach', name: '外联区' },
+  { id: 'it', name: 'IT 区' },
+];
+
 export const kinds: Record<string, [string, string, string?, string?]> = {
   team: ['战队介绍', 'team'],
   member: ['队员简介', 'team', '职位', '领导团队|队员'],

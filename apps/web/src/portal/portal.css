@@ -32,8 +32,7 @@
   font-size: 1rem;
   min-height: 54px;
 }
-.port-call,
-.port-next {
+.port-call {
   display: grid;
   align-items: center;
   background: #101216;
@@ -56,22 +55,67 @@
   background: #20252c;
 }
 .port-next {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 6%;
+  display: block;
   background: var(--fire);
-  color: #0b0c0f;
+  color: var(--dark);
 }
-.port-next:hover {
-  background: #ff814c;
-  color: black;
+.port-next .wrap {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: clamp(20px, 3vw, 58px);
+  min-height: 96px;
+  padding-block: 20px;
+}
+.port-next strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.port-next h2 {
+  font-size: clamp(1.2rem, 1.6vw, 1.7rem);
+  line-height: 1.32;
 }
 .port-next time {
-  font: 800 clamp(3.4rem, 7vw, 8rem)/1 var(--display);
-  letter-spacing: -0.025em;
+  border-left: 1px solid #10141870;
+  padding-left: clamp(20px, 3vw, 58px);
+  font: 800 clamp(1.75rem, 2.5vw, 2.7rem)/1 var(--display);
 }
-.port-next p {
-  font-weight: bold;
-  margin-bottom: 0.5rem;
+.port-next:hover {
+  background: var(--lit);
+  color: var(--dark);
+}
+.port-next:hover svg:last-child,
+.shelf-links a:hover svg:last-child {
+  transform: translate(3px, -3px);
+}
+.shelf-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 1px;
+  background: #565c59;
+}
+.shelf-links a {
+  background: var(--dark);
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 26px;
+  font-size: 1.26rem;
+}
+.shelf-links a svg:first-child {
+  color: var(--fire);
+}
+.shelf-links a svg:last-child {
+  margin-left: auto;
+}
+.shelf-links a:hover {
+  background: var(--fire);
+  color: var(--dark);
+}
+.shelf-links a:hover svg:first-child {
+  color: var(--dark);
 }
 .port-form,
 .port-preview,
@@ -132,14 +176,51 @@
   box-shadow: 0 4px 20px #1112;
 }
 @media (max-width: 700px) {
-  .port-next,
   .port-duo {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .port-next svg {
+  .port-next .wrap {
+    grid-template-columns: auto 1fr auto;
+    gap: 10px 16px;
+    padding-block: 18px;
+  }
+  .port-next h2 {
+    grid-row: 2;
+    grid-column: 1/3;
+    font-size: 1.1rem;
+  }
+  .port-next .wrap > svg {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .port-next time {
+    padding-left: 16px;
+    font-size: 1.5rem;
+  }
+  .port-next strong svg,
+  .port-menu span {
     display: none;
   }
+  .shelf-links {
+    grid-template-columns: 1fr 1fr;
+  }
+  .shelf-links a {
+    padding: 18px 10px;
+    gap: 8px;
+    font-size: 1rem;
+  }
+  .shelf-links svg {
+    width: 20px;
+  }
+  .port-menu {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .port-menu svg {
+    width: 22px;
+  }
+
   .port-directory {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -164,5 +245,157 @@
   }
   .flight {
     flex-wrap: wrap;
+  }
+}
+
+.port-desk {
+  max-width: none;
+  gap: 24px;
+}
+[data-page='manage']:has(.port-desk > .split) .mast {
+  padding-block: 22px;
+}
+[data-page='manage']:has(.port-desk > .split) .mast .wrap {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+[data-page='manage']:has(.port-desk > .split) .mast h1 {
+  font-size: 1.8rem;
+  margin: 0;
+}
+[data-page='manage']:has(.port-desk > .split) .paper {
+  padding-top: 24px;
+}
+.port-desk > .row a:first-of-type {
+  margin-left: auto;
+}
+.port-desk > .row a:last-of-type {
+  margin-right: 0;
+}
+@media (max-width: 1060px) {
+  .port-desk > .row a:first-of-type {
+    margin-left: 0;
+  }
+}
+
+.port-desk > .split:first-child {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.12rem;
+}
+.port-desk > .row {
+  gap: 10px;
+}
+.port-desk > .row .btn {
+  padding: 10px 18px;
+  min-height: 44px;
+  clip-path: none;
+}
+.port-desk > .row a.btn {
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid #91958e;
+  color: var(--dark);
+}
+.port-desk > .row a.btn:hover {
+  background: white;
+  border-color: var(--dark);
+}
+.port-desk > .row button.ink {
+  box-shadow: inset 0 -4px var(--fire);
+}
+.port-desk > .stack {
+  max-width: none;
+}
+.port-desk .port-letter {
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 18px 24px;
+}
+.port-desk .port-letter > strong {
+  font-size: 1.19rem;
+}
+.port-desk .port-letter button:not(.btn) {
+  font-weight: bold;
+  min-height: 44px;
+}
+.port-desk > .stack > .row:first-child {
+  align-items: end;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.port-desk .port-form {
+  max-width: 960px;
+  padding: clamp(16px, 3vw, 40px);
+  background: white;
+  border-top: 3px solid var(--dark);
+}
+.port-form label > input,
+.port-form textarea,
+.port-form select {
+  background: #f7f8f4;
+}
+.port-form label > input:focus,
+.port-form textarea:focus,
+.port-form select:focus {
+  background: white;
+}
+.port-form .stack {
+  max-width: none;
+}
+.port-desk:has(.port-signin) {
+  margin: auto;
+  max-width: 34rem;
+}
+[data-page='manage']:has(.port-signin) .mast {
+  display: none;
+}
+[data-page='manage']:has(.port-signin) {
+  display: grid;
+  align-items: center;
+  min-height: calc(100svh - 84px);
+  background: var(--dark) url('/dust.webp') center/cover;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+[data-page='manage']:has(.port-signin):before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--machine) min(-5vw, -5px) center/min(61vw, 1050px) auto no-repeat;
+}
+[data-page='manage']:has(.port-signin) .paper {
+  display: flex;
+  justify-content: flex-end;
+  padding: 44px 0;
+}
+[data-page='manage'] .port-desk:has(.port-signin) {
+  width: min(45%, 32rem);
+  margin: 0;
+}
+.port-desk .port-signin {
+  background: #f4f5ef;
+  border-top: 5px solid var(--fire);
+  gap: 16px;
+  padding: clamp(20px, 3.2vw, 52px);
+}
+@media (max-width: 850px) {
+  [data-page='manage'] .port-desk:has(.port-signin) {
+    width: min(100%, 32rem);
+    margin: auto;
+  }
+  [data-page='manage']:has(.port-signin):before {
+    background-position: center -19vw;
+    background-size: 110vw;
+    opacity: 0.4;
+  }
+  .port-desk .port-letter {
+    padding: 16px;
+  }
+  .port-desk > .row .btn {
+    padding: 8px 12px;
   }
 }

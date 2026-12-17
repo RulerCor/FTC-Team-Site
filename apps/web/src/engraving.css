@@ -1,0 +1,279 @@
+:root {
+  --foil: #f1cc91;
+  --engraved: Georgia, 'Times New Roman', 'Songti SC', 'SimSun', serif;
+}
+:root[data-theme='ion'] {
+  --foil: #dcf7ac;
+}
+.meridian {
+  position: absolute;
+  z-index: -3;
+  scale: 1.18;
+  transform-origin: 0 0;
+  mask: url('/meridian.svg') center/contain no-repeat;
+  background: var(--foil);
+  opacity: 0.51;
+}
+.hero.machine-cover:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -4;
+  background: radial-gradient(
+    ellipse at 74% 52%,
+    color-mix(in srgb, var(--fire) 14%, transparent),
+    transparent 54%
+  );
+}
+.hero .call {
+  color: var(--foil);
+  letter-spacing: 0.17em;
+  gap: 14px;
+}
+.call i,
+.mast .crumb:before {
+  width: 68px;
+  height: 27px;
+  mask: url('/crest.svg') center/contain no-repeat;
+}
+.hero h1.cosmic {
+  transform: none;
+  margin-inline-start: -0.02em;
+  font-style: normal;
+  color: #fffdf5;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  font: 400 0.64em/1.1 var(--engraved);
+  letter-spacing: 0.087em;
+  margin: 0 0 0.06em 0;
+}
+.wordmark:after {
+  content: '';
+  height: 0.68em;
+  flex: 1;
+  margin: 0 0.42em 0 0.2em;
+  background: var(--foil);
+  clip-path: polygon(
+    0 49%,
+    81% 49%,
+    88% 45%,
+    90% 7%,
+    92% 45%,
+    100% 50%,
+    92% 55%,
+    90% 93%,
+    88% 55%,
+    81% 51%,
+    0 51%
+  );
+}
+.hero .actions .btn {
+  clip-path: polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+.hero .actions .glass {
+  clip-path: none;
+  border-color: var(--foil);
+}
+.hero .actions .btn:focus-visible {
+  clip-path: none;
+}
+.flight .rule {
+  background: linear-gradient(90deg, var(--foil), #f7e8c14c);
+  position: relative;
+}
+.flight .rule:before,
+.flight .rule:after {
+  position: absolute;
+  content: '';
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--foil);
+}
+.flight .rule:after {
+  right: 0;
+}
+.mast:before,
+.port-next:before,
+.port-call:before,
+.work-profile:before,
+.port-signin:before {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+  mask: url('/arcade.svg') bottom center / contain no-repeat;
+  inset: 0 26% -2% auto;
+  width: min(53%, 800px);
+  height: 100%;
+  background: var(--foil);
+  opacity: 0.48;
+  z-index: -2;
+}
+.mast .crumb {
+  color: var(--foil);
+}
+.mast .crumb:hover {
+  color: white;
+}
+.mast .wrap h1 {
+  letter-spacing: 0.035em;
+  font-family: var(--engraved);
+}
+.port-call,
+.port-next,
+.work-profile,
+.port-signin {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.port-call:before,
+.port-next:before {
+  background: currentColor;
+  opacity: 0.22;
+  right: 3%;
+  width: 37%;
+  height: 170%;
+  top: -3%;
+  mask-position: top right;
+}
+.port-call:before {
+  opacity: 0.12;
+}
+.work-profile:before,
+.port-signin:before {
+  background: var(--accent-ink);
+  opacity: 0.095;
+  right: -25px;
+  top: -68px;
+  width: 238px;
+  height: 238px;
+  mask: url('/meridian.svg') center/contain no-repeat;
+}
+.port-signin h2,
+.work-profile h1 {
+  font-family: var(--engraved);
+}
+.port-next .wrap > svg {
+  border: 1px solid;
+  padding: 6px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.piece .split > h2:before,
+.piece > h2:before,
+.res-meta strong:before {
+  transform: rotate(45deg);
+  width: 0.42em;
+  height: 0.42em;
+  vertical-align: middle;
+  margin: 0 0.52em 0.1em 0.1em;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 4px var(--dark);
+}
+.res-bins button[aria-pressed='true'] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.res-bins button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 55%;
+  z-index: -1;
+  mask: url('/meridian.svg') left center/150px auto no-repeat;
+  background: var(--foil);
+  opacity: 0.32;
+}
+header.over,
+header:not(.over) {
+  border-bottom-color: color-mix(in srgb, var(--foil) 45%, transparent);
+}
+nav .navitem > a[aria-current]:before {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--fire);
+  transform: rotate(45deg);
+}
+@media (max-width: 700px) {
+  .hero .call {
+    gap: 10px;
+  }
+  .hero .call i,
+  .mast .crumb:before {
+    width: 50px;
+    height: 20px;
+  }
+  .mast:before {
+    width: 85%;
+    right: 0;
+    opacity: 0.32;
+  }
+  .port-next:before {
+    opacity: 0.11;
+    right: 0;
+    width: 49%;
+  }
+  .port-next .wrap > svg {
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+  }
+  .wordmark {
+    font-size: 0.67em;
+  }
+  .meridian {
+    opacity: 0.65;
+    scale: 1.13;
+  }
+  [data-page='manage'] .mast .crumb:before {
+    display: none;
+  }
+  [data-page='manage'] .mast:after {
+    opacity: 0.24;
+  }
+  [data-page='manage'] .mast .wrap {
+    flex-wrap: wrap;
+  }
+  .wordmark:after {
+    margin-right: 0.18em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meridian {
+    transition: opacity 0.5s;
+  }
+  .machine-cover:active .meridian {
+    opacity: 1;
+  }
+  .hero .call i {
+    animation: unfold 0.65s ease-out both;
+  }
+  @keyframes unfold {
+    from {
+      clip-path: inset(0 50%);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  .res-bins button[aria-pressed='true']:after {
+    animation: align 0.45s ease-out;
+  }
+  @keyframes align {
+    from {
+      transform: translateX(18px);
+      opacity: 0;
+    }
+  }
+}

@@ -20,7 +20,7 @@
     "test:web": "pnpm build && pnpm --filter @ftc/web smoke",
     "build:landing": "pnpm --filter @ftc/web exec vite build --mode landing",
     "portal": "pnpm build:landing && node apps/portal/server.mjs",
-    "test:portal": "node --test apps/portal/test.mjs && pnpm build:landing && pnpm --filter @ftc/web exec node --test test/portal.mjs",
+    "test:portal": "node --test apps/portal/test.mjs apps/portal/accounts.test.mjs apps/portal/sections.test.mjs && pnpm build:landing && pnpm --filter @ftc/web exec node --test --test-concurrency=1 test/portal.mjs test/accounts.mjs",
     "portal:setup": "node apps/portal/setup.mjs",
     "build:workspace": "pnpm --filter @ftc/api build && pnpm --filter @ftc/web exec vite build --mode workspace",
     "test:workspace": "pnpm build:workspace && node --test apps/portal/workspace.test.mjs"

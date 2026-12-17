@@ -84,7 +84,7 @@ function App() {
               {work && user.value && canOpen(user.value, data) ? (
                 <Studio site={data} user={user.value} />
               ) : (
-                <div className="stack">
+                <div className="stack work-profile">
                   <h1>{emptyHome ? '队内工作区' : team ? '队内资料' : labels[path.slice(1)]}</h1>
                   {work && user.value && <p role="alert">当前账号无权访问此页面。</p>}
                   {user.error && user.error.status !== 401 && <p role="alert">{user.error.message}</p>}

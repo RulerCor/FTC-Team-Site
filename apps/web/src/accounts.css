@@ -57,7 +57,7 @@
   outline-color: var(--dark);
 }
 .acct .acct-primary:enabled:hover {
-  background: #ff955f;
+  background: var(--lit);
   border-color: transparent;
 }
 .acct .acct-ink {
@@ -284,7 +284,7 @@
 }
 .acct-note,
 .acct-success {
-  background: #ffebda;
+  background: var(--tint);
   padding: 12px 16px;
   border-left: 4px solid var(--fire);
 }
@@ -359,7 +359,7 @@
 }
 .acct-roles label:has(:checked),
 .acct-options label:has(:checked) {
-  background: #ffdfca;
+  background: #fce4df;
   border-color: #b33e00;
 }
 .acct-options label + label {

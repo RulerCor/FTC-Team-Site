@@ -93,6 +93,7 @@ export function publicRoutes(api: Api, ctx: Context) {
             title: 'title' in e.data ? e.data.title : '',
             kind: e.data.kind,
             summary: 'summary' in e.data ? e.data.summary : '',
+            ...(e.data.kind === 'resource' ? { category: e.data.category, tags: e.data.tags } : {}),
           })),
         frozen: c.control.frozen,
       })),

@@ -69,8 +69,23 @@ test(
         if (actual > width) errors.push([path, width, actual]);
       }
     }
+    await go('/');
+    assert.equal(await page.locator('.particles').count(), 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.getByRole('button', { name: '暂停轨道动画' }).click();
+    await page.getByRole('button', { name: '播放轨道动画' }).click();
+    await page.getByRole('button', { name: /切换主题，当前为赤红/ }).click();
+    await page.waitForFunction(
+      () =>
+        document.documentElement.dataset.theme === 'ion' &&
+        document.querySelector('.universe').currentSrc.includes('orbital'),
+    );
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await go('/community/message');
+    await page.getByRole('button', { name: /切换主题，当前为青柠/ }).waitFor();
     await page.locator('[name=a0]').fill('试运行');
+    await page.locator('.theme-switch').click();
+    assert.equal(await page.locator('[name=a0]').inputValue(), '试运行');
     await page.locator('[name=allow]').check();
     await page.locator('[name=consent]').check();
     await click('提交访客留言');
@@ -91,6 +106,7 @@ test(
     await page.getByLabel('内容类型').selectOption('resource');
     await page.getByRole('button', { name: /新建共享资料/ }).click();
     await page.locator('[name=title]').fill('测试资料');
+    await page.getByLabel('资料分区').selectOption('mechanical');
     await page
       .locator('input[type=file]')
       .last()
@@ -107,6 +123,30 @@ test(
     await page.locator('.port-letter').filter({ hasText: '测试资料' }).getByText('撤下').click();
     await delay(250);
     assert.equal((await fetch(baseURL + href)).status, 404);
+    await go('/resources');
+    await page.getByRole('button', { name: /机械区/ }).click();
+    await page.getByLabel('搜索资料').fill('连接板');
+    await page.getByLabel('资料类型').selectOption('CAD 模型');
+    await page.getByLabel('资料标签').selectOption('机械');
+    const current = page.url();
+    const row = page.locator('.res-row').filter({ hasText: '参数化连接板' });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await row.getByRole('button', { name: /复制链接/ }).click();
+    await row.getByText('已复制').waitFor();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      baseURL + '/resources/hole-spacing',
+    );
+    const file = page.waitForEvent('download');
+    await row.getByRole('button', { name: /下载/ }).click();
+    assert.match((await file).suggestedFilename(), /\.scad$/);
+    await row.locator('h3').click();
+    await page.getByRole('link', { name: '返回资料库' }).first().click();
+    await row.waitFor();
+    assert.equal(page.url(), current);
+    await page.getByRole('link', { name: '新建资料' }).click();
+    await page.getByLabel('资料分区').waitFor();
+    assert.equal(await page.getByLabel('资料分区').inputValue(), 'mechanical');
     assert.deepEqual(errors, []);
   },
 );

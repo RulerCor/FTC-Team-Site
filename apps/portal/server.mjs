@@ -147,6 +147,7 @@ async function request(req, res) {
         .find((p) => p.startsWith(cookieName + '='))
         ?.slice(cookieName.length + 1) ?? '';
     if (req.method === 'GET' || req.method === 'HEAD') {
+      if (path === '/portal/session') return json({ user: store.who(session) ?? null });
       if (path === '/portal/site')
         return json({ ...store.portal(), workspace: env.PORTAL_WORKSPACE === 'true' });
       if (path === '/portal/desk')
@@ -232,9 +233,13 @@ async function request(req, res) {
     check(path.startsWith('/portal/'), '接口不存在', 404);
     if (
       env.PORTAL_WORKSPACE === 'true' &&
-      (path === '/portal/save' || (path === '/portal/review' && b.shared))
+      (['/portal/save', '/portal/sections', '/portal/resource-meta'].includes(path) ||
+        (path === '/portal/review' && b.shared))
     ) {
-      store.access(store.who(session), path === '/portal/save' ? 'editor' : 'inbox');
+      store.access(
+        store.who(session),
+        path === '/portal/save' ? 'editor' : path === '/portal/review' ? 'inbox' : 'admin',
+      );
       const state = await fetch(
         'http://127.0.0.1:' + Number(env.WORKSPACE_PORT || 18347) + '/api/v1/public-index',
         {

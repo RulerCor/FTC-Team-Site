@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-600 -600 1200 1200" fill="none" stroke="white">
+  <defs>
+    <path id="crown" d="M-109-405 Q-105-482 0-525 Q105-482 109-405 M-100-395 Q-102-475 0-516 Q102-475 100-395 M0-455 L0-584 M-50-422 0-494 50-422 M-40-430 0-472 40-430"/>
+    <path id="jewel" fill="white" d="M0-568 4-533 15-525 4-517 0-499 -4-517 -15-525 -4-533Z"/>
+    <g id="segment">
+      <use xlink:href="#crown"/>
+      <use xlink:href="#jewel"/>
+      <path d="M-6-418V-511 M6-418V-511 M-13-418V-491M13-418V-491 M-109-405 L-142-531M109-405 L142-531"/>
+      <path fill="white" d="M-118-441l3 15-7-6Z M118-441l-3 15 7-6Z"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#segment"/>
+      <use xlink:href="#segment" transform="rotate(30)"/>
+      <use xlink:href="#segment" transform="rotate(60)"/>
+    </g>
+  </defs>
+  <g stroke-width="1.1">
+    <circle r="409"/><circle r="417" stroke-width="2"/><circle r="424"/>
+    <circle r="448" stroke-width="28" stroke-dasharray="1 10.729" opacity=".75"/>
+    <circle r="476" opacity=".55"/>
+    <circle r="526" opacity=".52"/>
+    <circle r="538" stroke-dasharray="2 8" opacity=".64"/>
+    <use xlink:href="#quarter"/><use xlink:href="#quarter" transform="rotate(90)"/>
+    <use xlink:href="#quarter" transform="rotate(180)"/><use xlink:href="#quarter" transform="rotate(270)"/>
+    <path d="M-527 0 0-527 527 0 0 527Z M-600 0H600 M0-600V600" opacity=".6"/>
+  </g>
+</svg>

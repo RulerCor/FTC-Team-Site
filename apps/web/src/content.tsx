@@ -1,3 +1,5 @@
+import { useIon } from './appearance';
+import { OrbitMotion } from './orbitMotion';
 import {
   ArrowDown,
   ArrowRight,
@@ -23,9 +25,11 @@ import {
 } from './api';
 import { Notice, Target, Pager, SearchBox } from './shell';
 export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; city?: string }) {
+  const art = useIon() ? 'orbital' : 'eclipse';
   const cosmic = b.heading?.trim().toLowerCase() === 'ftc robotics';
   return (
-    <section className="hero">
+    <section className={b.image ? 'hero photo-cover' : 'hero machine-cover'}>
+      {!b.image && <div className="meridian" aria-hidden />}
       <img
         fetchPriority="high"
         className="universe"
@@ -34,7 +38,13 @@ export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; 
             ? { objectPosition: `${b.image.focus.x * 100}% ${b.image.focus.y * 100}%` }
             : undefined
         }
-        src={b.image?.url || web('/singularity.webp')}
+        src={b.image?.url || web('/' + art + '.webp')}
+        srcSet={
+          b.image
+            ? undefined
+            : web('/' + art + '-small.webp') + ' 860w, ' + web('/' + art + '.webp') + ' 1840w'
+        }
+        sizes={b.image ? undefined : '(max-width:700px) 100vw, 60vw'}
         alt={b.image?.alt || ''}
       />
       <div className="shade" />
@@ -47,9 +57,7 @@ export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; 
           <h1 className={cosmic ? 'cosmic' : ''}>
             {cosmic ? (
               <>
-                FTC
-                <br />
-                Robotics
+                <span className="wordmark">FTC</span> Robotics
               </>
             ) : (
               b.heading
@@ -71,13 +79,13 @@ export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; 
             向下探索
           </a>
           <span className="rule" />
+          {!b.image && <OrbitMotion />}
           {city && (
             <span className="location">
               <MapPin size={17} />
               {city}
             </span>
           )}
-          <b className="hatch" />
         </div>
       </div>
       {b.image?.credit && <span className="credit">{b.image.credit}</span>}

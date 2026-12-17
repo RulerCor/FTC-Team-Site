@@ -710,7 +710,7 @@ function Concept({ item, team }: { item: Entry; team: string }) {
           <path
             d="M121 18Q150 65 179 18M56 70L88 92M244 70L212 92"
             fill="none"
-            stroke="#ff6523"
+            stroke="#c3f53c"
             strokeWidth="5"
           />
           <image href={logo} x="116" y="57" width="68" height="51" />
@@ -723,7 +723,7 @@ function Concept({ item, team }: { item: Entry; team: string }) {
           {pin ? (
             <>
               <circle cx="150" cy="100" r="81" fill="#090b0f" stroke="white" strokeWidth="6" />
-              <circle cx="150" cy="100" r="71" fill="none" stroke="#ff6523" strokeWidth="3" />
+              <circle cx="150" cy="100" r="71" fill="none" stroke="#c3f53c" strokeWidth="3" />
               <image href={logo} x="95" y="59" width="110" height="82" />
             </>
           ) : (
@@ -799,7 +799,7 @@ export function BrandPage(props: PageProps) {
           <p>建议使用深色背景，保持队标原始比例，四周留白。使用前请联系战队确认授权范围。</p>
           <div className="row out-colors">
             <span>#090A0C</span>
-            <span>#FF6523</span>
+            <span>#C3F53C</span>
             <span>#FFFFFF</span>
           </div>
           <div className="row">

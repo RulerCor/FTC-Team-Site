@@ -1,0 +1,257 @@
+.res-library {
+  display: grid;
+  grid-template-columns: minmax(190px, 21%) minmax(0, 1fr);
+  gap: clamp(28px, 4.5vw, 80px);
+  align-items: start;
+}
+.res-library :is(div, label, select, button, a, aside, span) {
+  min-width: 0;
+}
+.res-library aside {
+  position: sticky;
+  top: 18px;
+}
+.res-bins,
+.res-ops {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.res-bins button,
+.res-ops a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 16px;
+  text-align: left;
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+}
+.res-bins button:hover,
+.res-ops a:not(.btn):hover {
+  color: var(--dark);
+  background: white;
+}
+.res-bins button[aria-pressed='true'] {
+  background: var(--dark);
+  color: white;
+  box-shadow: inset 4px 0 var(--fire);
+}
+.res-bins button[aria-pressed='true'] svg,
+.res-bins button[aria-pressed='true'] b {
+  color: var(--fire);
+}
+.res-bins b {
+  font: 800 1.35rem var(--display);
+  margin-left: auto;
+}
+.res-ops {
+  margin-top: 28px;
+}
+.res-ops a {
+  min-height: 48px;
+}
+.res-find {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(128px, 19%) minmax(128px, 19%);
+  gap: 12px;
+}
+.res-query {
+  position: relative;
+}
+.res-query svg {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+}
+.res-query input {
+  padding-left: 50px;
+}
+.res-find :is(input, select) {
+  height: 52px;
+  border: 1px solid var(--dark);
+  width: 100%;
+}
+.res-find select,
+.res-count select {
+  cursor: pointer;
+}
+.res-count {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--dark);
+  padding-block: 8px;
+}
+.res-count select {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  padding: 6px 0;
+  font-weight: bold;
+  min-height: 44px;
+}
+.res-count button {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.res-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.14s;
+}
+.res-row:hover {
+  background: #fff;
+}
+.res-title {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.8vw, 35px);
+  padding: 24px 8px;
+  flex: 1;
+}
+.res-title h3 {
+  font-size: clamp(1.13rem, 1.5vw, 1.5rem);
+  line-height: 1.4;
+  letter-spacing: -0.018em;
+}
+.res-title p {
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.res-meta {
+  font-size: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.res-meta strong {
+  background: var(--fire);
+  padding: 3px 7px;
+}
+.res-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.res-actions :is(a, button),
+.res-foot a {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: bold;
+}
+.res-actions :is(a, button):hover,
+.res-foot a:hover {
+  color: var(--dark);
+  background: var(--fire);
+}
+.res-empty {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  padding-block: 40px;
+}
+.res-foot {
+  margin-top: 24px;
+  gap: 10px;
+}
+@media (max-height: 650px) {
+  .res-library aside {
+    position: static;
+  }
+}
+@media (max-width: 960px) {
+  .res-library {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .res-library aside {
+    position: static;
+  }
+  .res-bins,
+  .res-ops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .res-bins button {
+    padding: 8px 12px;
+    gap: 9px;
+    min-height: 44px;
+    background: #e5e9df;
+    border: 0;
+  }
+  .res-bins button[aria-pressed='true'] {
+    box-shadow: inset 0 -3px var(--fire);
+  }
+  .res-ops {
+    margin-top: 8px;
+  }
+  .res-ops a {
+    border: none;
+    padding: 6px 10px;
+    gap: 8px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 650px) {
+  .res-find {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .res-find input,
+  .res-find select {
+    height: 48px;
+  }
+  .res-find select {
+    padding-inline: 10px;
+  }
+  .res-bins button {
+    padding-inline: 9px;
+  }
+  .res-bins button svg,
+  .res-title > svg {
+    display: none;
+  }
+  .res-query {
+    grid-column: 1/-1;
+  }
+  .res-row {
+    display: block;
+    padding: 17px 0 9px;
+  }
+  .res-title {
+    padding: 0;
+  }
+  .res-actions {
+    justify-content: flex-end;
+  }
+  .res-count {
+    gap: 8px;
+  }
+  .res-actions :is(a, button) {
+    padding: 6px;
+  }
+  .res-foot {
+    gap: 2px;
+  }
+  .res-foot a {
+    padding-inline: 4px;
+  }
+}

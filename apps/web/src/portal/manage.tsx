@@ -4,8 +4,11 @@ import { forms, roles, states } from './forms';
 import { kinds, pages } from './schema';
 import type { Entry } from './model';
 import { Modal } from '../shell';
+import { InviteLink, SignIn, readInvite } from './signin';
+import { SectionField, SectionTools, ResourceActions, sectionName } from './sectionTools';
 
-type Save = (action: string, body: unknown, after?: (r: { invite?: string }) => void) => Promise<void>;
+type Result = { invite?: string; digest?: string };
+type Save = (action: string, body: unknown, after?: (r: Result) => void) => Promise<void>;
 type Panel = { desk: Desk; save: Save };
 function FileField({ field, title, value }: { field: string; title: string; value?: string }) {
   const [url, set] = useState(value ?? ''),
@@ -81,6 +84,7 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
     set({
       ...e,
       ...obj,
+      ...(k === 'resource' && desk.user.role === 'admin' ? { pinned: f.has('pinned') } : {}),
       tags:
         k === 'navigation'
           ? f.getAll('nav').map(String)
@@ -119,6 +123,7 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
             {k === 'member' ? '公开姓名' : k === 'home' ? '队伍名称' : '标题'}
             <input name="title" required defaultValue={e.title} maxLength={180} />
           </label>
+          {k === 'resource' && <SectionField row={row} desk={desk} />}
           <div className="port-duo">
             <label>
               {k === 'home' ? '队号' : k === 'season' ? '年份' : '分类'}
@@ -203,6 +208,13 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
         <Modal title="确认发布" close={() => set(undefined)}>
           <div className="port-preview stack">
             <h2>{preview.title}</h2>
+            {k === 'resource' && (
+              <strong>
+                {sectionName(desk.sections, preview.section)}
+                {preview.pinned && ' · 置顶'}
+                {!!row.revision && !row.visible && ' · 将重新公开'}
+              </strong>
+            )}
             {preview.image && /^https:\/\/|^\/files\//.test(preview.image) && (
               <img alt="" src={preview.image} />
             )}
@@ -226,7 +238,13 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
                 set(undefined);
                 void save(
                   'save',
-                  { entry: preview, id: e.id, revision: row.revision, permission: allowed },
+                  {
+                    entry: preview,
+                    id: e.id,
+                    revision: row.revision,
+                    permission: allowed,
+                    sectionsRevision: k === 'resource' ? desk.sectionsRevision : undefined,
+                  },
                   close,
                 );
               }}
@@ -239,15 +257,37 @@ function Editor({ row, desk, save, close }: { row: Row; close: () => void } & Pa
     </form>
   );
 }
+function newRow(kind: string, section?: string): Row {
+  const id = kind === 'home' || kind === 'navigation' ? kind : crypto.randomUUID();
+  return { id, revision: 0, visible: 0, author: '', data: { id, kind, title: '', section } };
+}
 function ContentPanel({ desk, save }: Panel) {
-  const [kind, choose] = useState('news'),
-    [edit, set] = useState<Row>(),
+  const query = new URLSearchParams(location.search);
+  const direct = query.get('kind') === 'resource';
+  const editId = direct ? query.get('edit') : null;
+  const [kind, choose] = useState(direct ? 'resource' : 'news'),
+    [edit, set] = useState<Row | undefined>(() => {
+      if (editId !== null) return desk.pages.find((r) => r.id === editId && r.data.kind === 'resource');
+      if (direct && query.get('new') === '1') return newRow('resource', query.get('section') || undefined);
+    }),
+    [filter, select] = useState('*'),
     [q, search] = useState('');
+  const resource = kind === 'resource';
   const rows = desk.pages.filter((r) => r.data.kind === kind);
-  if (edit) return <Editor row={edit} desk={desk} save={save} close={() => set(undefined)} />;
+  function close() {
+    set(undefined);
+    if (editId !== null || (direct && query.get('new') === '1'))
+      history.replaceState(null, '', '/manage?kind=resource');
+  }
+  if (edit) return <Editor row={edit} desk={desk} save={save} close={close} />;
   const single = kind === 'home' || kind === 'navigation';
+  const visibleRows = rows.filter(
+    (r) => r.data.title.includes(q) && (!resource || filter === '*' || (r.data.section ?? '') === filter),
+  );
+  if (resource) visibleRows.sort((a, b) => Number(!!b.data.pinned) - Number(!!a.data.pinned));
   return (
-    <div className="stack">
+    <div className={resource ? 'stack section-desk' : 'stack'}>
+      {editId !== null && <p role="alert">找不到可编辑的共享资料，请核对链接或从列表选择。</p>}
       <div className="row">
         <label>
           内容类型
@@ -256,6 +296,13 @@ function ContentPanel({ desk, save }: Panel) {
             onChange={(e) => {
               choose(e.target.value);
               search('');
+              select('*');
+              if (direct || e.target.value === 'resource')
+                history.replaceState(
+                  null,
+                  '',
+                  e.target.value === 'resource' ? '/manage?kind=resource' : '/manage',
+                );
             }}
           >
             {Object.entries(kinds).map(([k, [v]]) => (
@@ -270,51 +317,55 @@ function ContentPanel({ desk, save }: Panel) {
           <input value={q} onChange={(e) => search(e.target.value)} />
         </label>
       </div>
+      {resource && <SectionTools desk={desk} rows={rows} save={save} filter={filter} select={select} />}
       {(!single || !rows.length) && (
         <div>
           <button
             className="btn"
-            onClick={() => {
-              const id = single ? kind : crypto.randomUUID();
-              set({ id, revision: 0, visible: 0, author: '', data: { id, kind, title: '' } });
-            }}
+            onClick={() => set(newRow(kind, resource && filter && filter !== '*' ? filter : undefined))}
           >
             ＋ 新建{kinds[kind][0]}
           </button>
         </div>
       )}
-      {rows
-        .filter((r) => r.data.title.includes(q))
-        .map((r) => (
-          <div className="port-letter" key={r.id}>
-            <strong>{r.data.title}</strong>
-            <p>
-              {r.visible ? '已公开' : '已撤下'} · {r.author} · 第 {r.revision} 版
-            </p>
-            <div className="row">
-              <button className="btn ink" onClick={() => set(r)}>
-                编辑
-              </button>
-              {!!r.visible && (
-                <>
-                  <a target="_blank" rel="noreferrer" href={single ? '/' : '/' + kinds[kind][1] + '/' + r.id}>
-                    查看
-                  </a>
-                  {!single && (
-                    <button
-                      onClick={() =>
-                        confirm('撤下「' + r.data.title + '」？可以重新编辑发布。') &&
-                        save('hide', { id: r.id, revision: r.revision })
-                      }
-                    >
-                      撤下
-                    </button>
-                  )}
-                </>
-              )}
+      {resource && !visibleRows.length && <p>{q ? '没有匹配的资料。' : '这个分区还没有资料。'}</p>}
+      {visibleRows.map((r) => (
+        <div className="port-letter" key={r.id}>
+          {resource && (
+            <div>
+              {r.data.pinned && <strong className="section-pin">置顶</strong>}
+              {sectionName(desk.sections, r.data.section)}
             </div>
+          )}
+          <strong>{r.data.title}</strong>
+          <p>
+            {r.visible ? '已公开' : '已撤下'} · {r.author} · 第 {r.revision} 版
+          </p>
+          <div className="row">
+            <button className="btn ink" onClick={() => set(r)}>
+              编辑
+            </button>
+            {resource && desk.user.role === 'admin' && <ResourceActions desk={desk} row={r} save={save} />}
+            {!!r.visible && (
+              <>
+                <a target="_blank" rel="noreferrer" href={single ? '/' : '/' + kinds[kind][1] + '/' + r.id}>
+                  查看
+                </a>
+                {!single && (
+                  <button
+                    onClick={() =>
+                      confirm('撤下「' + r.data.title + '」？可以重新编辑发布。') &&
+                      save('hide', { id: r.id, revision: r.revision })
+                    }
+                  >
+                    撤下
+                  </button>
+                )}
+              </>
+            )}
           </div>
-        ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -379,21 +430,26 @@ function Review({ letter: l, save, desk }: Panel & { letter: Letter }) {
     </details>
   );
 }
-function Accounts({ desk, save }: Panel) {
-  const [role, set] = useState('editor'),
-    [link, show] = useState('');
+function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
+  const [role, set] = useState(desk.workspace ? 'member' : 'editor'),
+    [issued, show] = useState<Result>();
   return (
-    <div className="stack">
+    <div className="stack port-accounts">
+      <h2>邀请注册网站账号</h2>
       <p>
-        编辑可直接发布和撤下门户内容，也能在稿件工作台撰稿送审。收件员可查看联系方式、审核和答复来信。管理员还可分配权限。
+        {
+          {
+            admin: '可邀请、停用和改权，管理分区、门户内容和私密来信。',
+            editor: '可直接发布和撤下门户内容，不能管理分区或置顶。',
+            inbox: '可查看联系方式、处理和答复来信。',
+            member: '可查看队内共享资料。',
+            archivist: '可管理内部队员档案与公开简介授权。',
+            publisher: '可在工作区审核和发布稿件及素材。',
+          }[role]
+        }
       </p>
-      {desk.workspace && (
-        <p>
-          队员可查看队内资料，档案员管理内部档案，审核发布员负责工作台稿件与素材。以上角色均不具备收件权限。
-        </p>
-      )}
       <div className="row">
-        <select aria-label="邀请身份" value={role} onChange={(e) => set(e.target.value)}>
+        <select aria-label="邀请身份" value={role} disabled={busy} onChange={(e) => set(e.target.value)}>
           {Object.entries(roles)
             .filter(([k]) => desk.workspace || ['admin', 'editor', 'inbox'].includes(k))
             .map(([k, t]) => (
@@ -402,27 +458,33 @@ function Accounts({ desk, save }: Panel) {
               </option>
             ))}
         </select>
-        <button
-          className="btn ink"
-          onClick={() =>
-            save('invite', { role }, (r) => show(location.origin + '/manage#invite=' + r.invite))
-          }
-        >
+        <button className="account-primary" disabled={busy} onClick={() => save('invite', { role }, show)}>
           生成一次性邀请
         </button>
       </div>
-      {link && (
-        <label>
-          24 小时内有效，仅私发给受邀者
-          <input readOnly value={link} onFocus={(e) => e.target.select()} />
-        </label>
-      )}
-      {desk.invites.map((i) => (
-        <div className="row" key={i.digest}>
-          邀请{roles[i.role]} · {new Date(i.expiry).toLocaleString()} 到期
-          <button onClick={() => save('cancel', { id: i.digest }, () => show(''))}>撤销邀请</button>
-        </div>
-      ))}
+      <p>每条链接仅供一人注册，24 小时内有效。请在离开本页或生成下一条前复制并私发。</p>
+      {[...desk.invites]
+        .sort((a, b) => Number(b.digest === issued?.digest) - Number(a.digest === issued?.digest))
+        .map((i) => (
+          <div className="account-invite" key={i.digest}>
+            <div className="split">
+              <strong>
+                {roles[i.role]} · {new Date(i.expiry).toLocaleString()} 到期
+              </strong>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  save('cancel', { id: i.digest }, () => {
+                    if (issued?.digest === i.digest) show(undefined);
+                  })
+                }
+              >
+                撤销邀请
+              </button>
+            </div>
+            {issued?.digest === i.digest && issued.invite && <InviteLink code={issued.invite} />}
+          </div>
+        ))}
       <h2>账号权限</h2>
       {desk.users.map((u) => (
         <div className="split" key={u.name}>
@@ -430,7 +492,7 @@ function Accounts({ desk, save }: Panel) {
           <select
             aria-label={u.name + '的权限'}
             value={u.role}
-            disabled={u.name === desk.user.name}
+            disabled={busy || u.name === desk.user.name}
             onChange={(e) =>
               confirm('变更 ' + u.name + ' 的权限并结束其登录？') &&
               save('role', { id: u.name, role: e.target.value })
@@ -462,47 +524,27 @@ export default function Manage() {
     [status, notify] = useState(''),
     [tab, select] = useState(''),
     [filter, find] = useState('');
-  const [invite, changeCode] = useState(
-    () => new URLSearchParams(location.hash.slice(1)).get('invite')?.trim() || '',
-  );
-  const [info, verify] = useState('');
   useEffect(() => {
-    if (!invite) return;
-    let active = true;
-    verify('');
-    warn('');
-    request<{ role: string; expiry: number }>('invitation', { invite })
-      .then((r) => {
-        if (active) verify(roles[r.role] + '邀请已验证，有效至 ' + new Date(r.expiry).toLocaleString());
-      })
-      .catch((e) => {
-        if (active) warn(reason(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [invite]);
-  useEffect(() => {
-    if (invite) history.replaceState(null, '', '/manage');
-    else
-      request<Desk>('desk')
-        .then(set)
-        .catch(() => {});
-  }, [invite]);
+    function openInvitation() {
+      if (readInvite() !== null) location.reload();
+    }
+    window.addEventListener('hashchange', openInvitation);
+    return () => window.removeEventListener('hashchange', openInvitation);
+  }, []);
   const save: Save = async (action, b, after) => {
     if (busy) return;
     load(true);
     warn('');
     notify('');
     try {
-      const r = await request<{ invite?: string }>(action, b);
+      const r = await request<Result>(action, b);
       if (action === 'logout') {
         location.replace('/');
         return;
       }
       after?.(r);
       set(await request<Desk>('desk'));
-      notify(action === 'login' ? '已登录' : '已保存');
+      notify(action === 'invite' ? '邀请已生成' : action === 'cancel' ? '邀请已撤销' : '已保存');
     } catch (e) {
       warn(reason(e));
     } finally {
@@ -529,6 +571,20 @@ export default function Manage() {
             <button onClick={() => save('logout', {})}>退出登录</button>
           </div>
           <div className="row">
+            {tabs.map((t) => (
+              <button
+                aria-pressed={active === t}
+                className={'btn ' + (active === t ? 'ink' : 'outline')}
+                key={t}
+                onClick={() => {
+                  select(t);
+                  warn('');
+                  notify('');
+                }}
+              >
+                {t}
+              </button>
+            ))}
             {desk.workspace && desk.user.role !== 'inbox' && (
               <>
                 <a className="btn" href="/work/resources?team=1">
@@ -544,26 +600,16 @@ export default function Manage() {
                     内部队员档案
                   </a>
                 )}
-                {desk.user.role === 'admin' && (
-                  <a className="btn outline" href="/work/accounts">
-                    高级账号管理
-                  </a>
-                )}
+                <a className="btn outline" href="/work/accounts">
+                  {desk.user.role === 'admin' ? '高级账号管理' : '我的身份'}
+                </a>
               </>
             )}
-            {tabs.map((t) => (
-              <button
-                className={'btn ' + (active === t ? 'ink' : 'outline')}
-                key={t}
-                onClick={() => {
-                  select(t);
-                  warn('');
-                  notify('');
-                }}
-              >
-                {t}
-              </button>
-            ))}
+            {tabs.includes('内容管理') && (
+              <a className="btn outline" href="/manage?kind=resource">
+                资料管理
+              </a>
+            )}
           </div>
           {!active ? null : active === '内容管理' ? (
             <ContentPanel desk={desk} save={save} />
@@ -585,74 +631,11 @@ export default function Manage() {
                 ))}
             </>
           ) : (
-            <Accounts desk={desk} save={save} />
+            <Accounts desk={desk} save={save} busy={busy} />
           )}
         </>
       ) : (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save('login', { ...Object.fromEntries(new FormData(e.currentTarget)), invite });
-          }}
-        >
-          <h2>{invite ? '接受邀请，创建账号' : '网站账号登录'}</h2>
-          {invite ? (
-            <>
-              <p role="status">{info || (!failure ? '正在验证邀请…' : '')}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  changeCode('');
-                  warn('');
-                }}
-              >
-                已有账号，返回登录
-              </button>
-            </>
-          ) : (
-            <details>
-              <summary>使用邀请码注册</summary>
-              <label>
-                邀请码或完整邀请链接
-                <input
-                  type="text"
-                  autoComplete="off"
-                  onPaste={(e) => {
-                    const code = e.clipboardData.getData('text').trim().split('#invite=').pop();
-                    if (code) {
-                      e.preventDefault();
-                      changeCode(code);
-                    }
-                  }}
-                  onChange={(e) => {
-                    if (e.target.value.trim().length === 64) changeCode(e.target.value.trim());
-                  }}
-                />
-              </label>
-            </details>
-          )}
-          <label>
-            用户名
-            <input name="name" autoComplete="username" required minLength={2} maxLength={40} />
-          </label>
-          <label>
-            密码（至少 12 个字符）
-            <input
-              name="password"
-              type="password"
-              autoComplete={invite ? 'new-password' : 'current-password'}
-              required
-              minLength={12}
-              maxLength={160}
-            />
-          </label>
-          <div>
-            <button className="btn ink" disabled={busy || (!!invite && !info)}>
-              {invite ? '创建并登录' : '登录'}
-            </button>
-          </div>
-        </form>
+        <SignIn onLogin={set} />
       )}
       {(busy || failure || status) && (
         <p className="port-status" role={failure ? 'alert' : 'status'}>

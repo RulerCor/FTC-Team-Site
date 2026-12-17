@@ -1,5 +1,6 @@
+import { ThemeSwitch, useIon } from './appearance';
 import { createRoot } from 'react-dom/client';
-import { ArrowRight, ArrowUpRight, Menu, Search } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Menu, Search, UserRound, CalendarDays, FolderOpen } from 'lucide-react';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import type { Site } from './api';
 import { Hero } from './content';
@@ -93,7 +94,8 @@ function Reviewed() {
     </section>
   );
 }
-function Shell({ items, wall, workspace }: PublicData) {
+function Shell({ items, wall, workspace, sections: departments }: PublicData) {
+  const ion = useIon();
   const home = items.find((i) => i.kind === 'home'),
     name = home?.title || 'FTC Robotics',
     team = home?.category || 'FTC';
@@ -111,7 +113,7 @@ function Shell({ items, wall, workspace }: PublicData) {
     categories: [],
     currentSeason: null,
   };
-  const props = { team, name, slug, items };
+  const props = { team, name, slug, items, sections: departments, workspace };
   const visible = Object.keys(pages).filter((id) => nav.includes(id));
   const links = (arr: string[]) =>
     arr.map((id) => (
@@ -124,7 +126,7 @@ function Shell({ items, wall, workspace }: PublicData) {
   useEffect(() => {
     document.title = [current?.title, page && heading, name + ' · FTC ' + team].filter(Boolean).join(' | ');
   }, [name, team, current]);
-  const Section = sections[page];
+  const Section = Object.hasOwn(sections, page) ? sections[page] : undefined;
   const event = items
     .filter(
       (i) =>
@@ -136,7 +138,7 @@ function Shell({ items, wall, workspace }: PublicData) {
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     .slice(0, 3);
   return (
-    <LogoContext.Provider value={home?.url || '/orbit.svg'}>
+    <LogoContext.Provider value={home?.url || (ion ? '/orbit.svg' : '/eclipse.svg')}>
       <header className={page ? '' : 'over'} id="top">
         <div className="top">
           <Brand site={site} />
@@ -152,12 +154,17 @@ function Shell({ items, wall, workspace }: PublicData) {
               ))}
           </nav>
           <div className="tools">
+            <ThemeSwitch />
             <a href="/search" aria-label="搜索" className="icon">
               <Search />
             </a>
+            <a className="account" href="/manage" aria-label="网站管理">
+              <UserRound size={20} />
+              <span>网站管理</span>
+            </a>
             <button className="port-menu" aria-label="导航" onClick={() => set(true)}>
               <Menu />
-              菜单
+              <span>菜单</span>
             </button>
           </div>
         </div>
@@ -177,7 +184,7 @@ function Shell({ items, wall, workspace }: PublicData) {
           </div>
         </Modal>
       )}
-      <main>
+      <main data-page={page || 'home'}>
         {!page ? (
           <>
             <Hero
@@ -195,58 +202,82 @@ function Shell({ items, wall, workspace }: PublicData) {
                 ].filter((a) => visible.includes(a.href.slice(1))),
               }}
             />
-            <div id="feed" className="wrap paper">
-              {visible.includes('media') && <Memories {...props} />}
+            <div id="feed">
               {event && visible.includes('events') && (
-                <section className="piece">
-                  <a href={'/events/' + event.id} className="port-next">
-                    <time>{event.date!.replaceAll('-', '.')}</time>
-                    <div>
-                      <p>下一场{event.category || '活动'}</p>
-                      <h2>{event.title}</h2>
-                    </div>
-                    <ArrowRight size={36} />
-                  </a>
-                </section>
-              )}
-              {visible.includes('news') && !!picks.length && (
-                <section className="piece">
-                  <div className="split">
-                    <h2>战队动态</h2>
-                    <a href="/news">
-                      全部新闻 <ArrowRight />
-                    </a>
+                <a href={'/events/' + event.id} className="port-next">
+                  <div className="wrap">
+                    <strong>
+                      <CalendarDays size={21} />
+                      下一场{event.category || '活动'}
+                    </strong>
+                    <time dateTime={event.date}>{event.date!.replaceAll('-', '.')}</time>
+                    <h2>{event.title}</h2>
+                    <ArrowUpRight size={30} />
                   </div>
-                  {picks.map((i) => (
-                    <a key={i.id} className="entry" href={'/news/' + i.id}>
-                      {i.image && <img alt="" src={i.image} />}
-                      <strong>{i.date}</strong>
-                      <h3>{i.title}</h3>
-                      <ArrowUpRight className="go" />
+                </a>
+              )}
+              <div className="wrap paper">
+                {visible.includes('media') && <Memories {...props} />}
+                {visible.includes('news') && !!picks.length && (
+                  <section className="piece">
+                    <div className="split">
+                      <h2>战队动态</h2>
+                      <a href="/news">
+                        全部新闻 <ArrowRight />
+                      </a>
+                    </div>
+                    {picks.map((i) => (
+                      <a key={i.id} className="entry" href={'/news/' + i.id}>
+                        {i.image && <img alt="" src={i.image} />}
+                        <strong>{i.date}</strong>
+                        <h3>{i.title}</h3>
+                        <ArrowUpRight className="go" />
+                      </a>
+                    ))}
+                  </section>
+                )}
+                {visible.includes('resources') && (
+                  <section className="piece home-shelf">
+                    <div className="split">
+                      <h2>资料分享</h2>
+                      <a href="/resources">
+                        全部资料 <ArrowRight />
+                      </a>
+                    </div>
+                    <div className="shelf-links">
+                      {departments?.map((d) => (
+                        <a key={d.id} href={'/resources?section=' + encodeURIComponent(d.id)}>
+                          <FolderOpen aria-hidden />
+                          <strong>{d.name}</strong>
+                          <ArrowUpRight aria-hidden />
+                        </a>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {visible.includes('tool') && items.some((i) => i.kind === 'tool') && (
+                  <section className="piece">
+                    <a href="/tool" className="port-call">
+                      <h2>{items.find((i) => i.kind === 'tool')!.title}</h2>
+                      <ArrowUpRight size={36} />
+                      <p>{items.find((i) => i.kind === 'tool')!.body}</p>
                     </a>
-                  ))}
-                </section>
-              )}
-              {visible.includes('tool') && items.some((i) => i.kind === 'tool') && (
+                  </section>
+                )}
                 <section className="piece">
-                  <a href="/tool" className="port-call">
-                    <h2>{items.find((i) => i.kind === 'tool')!.title}</h2>
-                    <ArrowUpRight size={36} />
-                    <p>{items.find((i) => i.kind === 'tool')!.body}</p>
-                  </a>
+                  <h2>探索战队</h2>
+                  <div className="port-directory">{links(visible)}</div>
                 </section>
-              )}
-              <section className="piece">
-                <h2>探索战队</h2>
-                <div className="port-directory">{links(visible)}</div>
-              </section>
+              </div>
             </div>
           </>
         ) : (
           <>
             <div className="mast">
               <div className="wrap">
-                <a href="/">FTC {team}</a>
+                <a className="crumb" href="/">
+                  FTC {team}
+                </a>
                 <h1>{heading}</h1>
               </div>
             </div>
@@ -267,7 +298,7 @@ function Shell({ items, wall, workspace }: PublicData) {
             </div>
           </>
         )}
-        {workspace && <Reviewed />}
+        {workspace && (!page || ['team', 'news', 'seasons'].includes(page)) && <Reviewed />}
       </main>
       <footer>
         <div className="wrap split">

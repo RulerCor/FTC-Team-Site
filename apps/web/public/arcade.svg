@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 270" fill="none" stroke="white" stroke-width="1.35">
+ <defs>
+  <path id="spire" d="M0 270 V123Q0 68 60 32Q120 68 120 123V270 M5 270V123 Q5 72 60 39 Q115 72 115 123V270 M60 0V64 M60 112V270 M11 270V170Q11 133 32 117Q54 133 54 170V270 M66 270V170Q66 133 88 117Q109 133 109 170V270 M0 270V169L60 109 120 169V270"/>
+  <g id="arch">
+    <use xlink:href="#spire"/><circle cx="60" cy="90" r="28"/><circle cx="60" cy="90" r="23"/>
+    <path d="m60 66 24 24-24 24-24-24Z M60 76l3 11 11 3-11 3-3 11-3-11-11-3 11-3Z"/>
+    <path fill="white" d="m60 14 4 18-4 11-4-11Z M0 57 3 77 0 105-3 77Z"/>
+  </g>
+ </defs>
+ <use xlink:href="#arch"/><use xlink:href="#arch" x="120"/><use xlink:href="#arch" x="240"/><use xlink:href="#arch" x="360"/><use xlink:href="#arch" x="480"/>
+</svg>

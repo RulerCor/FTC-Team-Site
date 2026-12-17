@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Download, Play, Search } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './library.css';
+import { saveFile, downloadableBlock } from './downloads';
+import { ResourceShelf } from './resources';
 
 const routes: Record<string, string> = {
   team: '/team',
@@ -83,20 +85,6 @@ function Attachment({ item }: { item: Entry }) {
     </div>
   );
 }
-
-function saveFile(filename: string, source: string) {
-  const csv = filename.endsWith('.csv');
-  const file = new Blob([csv ? '\ufeff' : '', source, '\n'], {
-    type: csv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8',
-  });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-}
-
-const downloadableBlock = /^`{3}([\w-]+\.(?:java|scad|csv|md|txt|stl))\n([\s\S]*?)\n`{3}$/m;
 
 function Reading({ body }: { body: string }) {
   // Named code fences are optional. Ordinary editor text stays plain text.
@@ -378,16 +366,6 @@ function Rows({ list, query }: { list: Entry[]; query: string }) {
     <div className="lib-rows">
       {list.map((item) => {
         const link = detailLink(item) + query;
-        if (item.category === 'FAQ' && item.kind === 'resource')
-          return (
-            <details key={item.id} className="lib-faq">
-              <summary>{item.title}</summary>
-              {item.body && <Reading body={item.body} />}
-              <a href={link} className="lib-back">
-                查看问答详情 <ArrowRight aria-hidden />
-              </a>
-            </details>
-          );
         return (
           <a href={link} key={item.id} className="lib-row">
             {picture(item) && <img src={picture(item)} loading="lazy" alt="" />}
@@ -410,18 +388,6 @@ function Rows({ list, query }: { list: Entry[]; query: string }) {
 
 const indexNames = { '/resources': '资料库', '/news': '新闻公告', '/media': '影像中心' };
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
-const categories = [
-  '开源资料',
-  'CAD 模型',
-  '代码仓库',
-  '技术教程',
-  '工程笔记',
-  '文件下载',
-  'FTC 知识库',
-  '3D 打印',
-  '工具推荐',
-  'FAQ',
-];
 type Filters = { q: string; category: string; tag: string; type: string };
 const clear: Filters = { q: '', category: '', tag: '', type: '' };
 function filterQuery(filters: Filters) {
@@ -435,7 +401,7 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
     .filter((entry) => routes[entry.kind] === path && (entry.kind !== 'photo' || picture(entry)))
     .sort(newest);
   const media = path === '/media';
-  const resources = path === '/resources';
+
   const [filters, setFilters] = useState<Filters>(() => {
     const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
     return {
@@ -456,24 +422,12 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
   const back = indexNames[path];
   if (slug) return <Detail {...{ list, items, slug, back }} path={path + query} />;
   const { q, category, tag, type } = filters;
-  const tools = resources ? items.filter((item) => item.kind === 'tool') : [];
   const typed = list.filter((item) => !type || type === item.kind);
-  const groups = unique([
-    ...(resources ? categories : []),
-    ...typed.map((item) => item.category || ''),
-    category,
-  ]);
-  const tags = unique([...[...typed, ...tools].flatMap((item) => item.tags ?? []), tag]);
+  const groups = unique([...typed.map((item) => item.category || ''), category]);
+  const tags = unique([...typed.flatMap((item) => item.tags ?? []), tag]);
   const terms = q.toLowerCase().trim().split(/\s+/);
   function matchesFilter(item: Entry) {
-    if (category && category !== item.category) {
-      if (category !== '文件下载' || item.kind !== 'resource') return false;
-      if (
-        !publicUrl(item.url)?.startsWith('/files/') &&
-        !downloadableBlock.test(item.body?.replace(/\r\n/g, '\n') || '')
-      )
-        return false;
-    }
+    if (category && category !== item.category) return false;
     if (tag && !item.tags?.includes(tag)) return false;
     const fields = [item.title, item.body, item.date, item.category, item.extra, ...(item.tags ?? [])]
       .join(' ')
@@ -481,8 +435,7 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
     return terms.every((word) => fields.includes(word));
   }
   const matches = typed.filter(matchesFilter);
-  const matchedTools = tools.filter((tool) => matchesFilter({ ...tool, category: '工具推荐' }));
-  const total = matches.length + matchedTools.length;
+  const total = matches.length;
   return (
     <div className="lib-root">
       {media && (
@@ -499,22 +452,8 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
           ))}
         </div>
       )}
-      {list.length + tools.length > 0 ? (
-        <div className={resources ? 'lib-index' : ''}>
-          {resources && (
-            <div className="lib-types" role="group" aria-label="资料分类">
-              {['', ...groups].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={category === value}
-                  onClick={() => change({ category: value, tag: '' })}
-                >
-                  {value || '全部资料'}
-                </button>
-              ))}
-            </div>
-          )}
+      {list.length > 0 ? (
+        <div>
           <div>
             <div className="lib-filters" role="search" aria-label={back}>
               <label className="lib-search">
@@ -530,7 +469,7 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
                 </span>
               </label>
               {groups.length > 0 && (
-                <label className={resources ? 'lib-compact' : ''}>
+                <label>
                   分类
                   <select value={category} onChange={(e) => change({ category: e.target.value, tag: '' })}>
                     <option value="">全部分类</option>
@@ -558,11 +497,6 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
                 清除筛选
               </button>
             </div>
-            {matchedTools.map((tool) => (
-              <a key={tool.id} className="lib-tool" href={tool === tools[0] ? '/tool' : detailLink(tool)}>
-                {tool.title} <ArrowUpRight aria-hidden />
-              </a>
-            ))}
             {media ? <Photos list={matches} query={query} /> : <Rows list={matches} query={query} />}
           </div>
         </div>
@@ -578,41 +512,34 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
         </p>
       )}
       <div className="row lib-actions">
-        {resources ? (
-          <>
-            {!tools.length && (
-              <a className="btn outline" href="/tool">
-                开源工具
-              </a>
-            )}
-            <a className="btn ink" href={formLink('contribute', 'resources')}>
-              投稿资料
-            </a>
-            <a className="btn outline" href={formLink('question', 'resources')}>
-              向战队提问
-            </a>
-          </>
-        ) : (
-          <>
-            <a className="btn ink" href="/seasons">
-              赛季档案
-            </a>
-            <a className="btn outline" href="/events">
-              战队活动
-            </a>
-            {!media && (
-              <a className="btn outline" href={formLink('engineering', 'news')}>
-                提出工程问题
-              </a>
-            )}
-          </>
+        <a className="btn ink" href="/seasons">
+          赛季档案
+        </a>
+        <a className="btn outline" href="/events">
+          战队活动
+        </a>
+        {!media && (
+          <a className="btn outline" href={formLink('engineering', 'news')}>
+            提出工程问题
+          </a>
         )}
       </div>
     </div>
   );
 }
-export function Resources(props: PageProps) {
-  return <Catalog {...props} path="/resources" />;
+export function Resources(props: PageProps & { workspace?: boolean }) {
+  const { items, slug } = props;
+  if (slug)
+    return (
+      <Detail
+        list={items.filter((i) => i.kind === 'resource')}
+        items={items}
+        slug={slug}
+        path={'/resources' + location.search}
+        back="资料库"
+      />
+    );
+  return <ResourceShelf {...props} />;
 }
 export function News(props: PageProps) {
   return <Catalog {...props} path="/news" />;

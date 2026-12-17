@@ -1,0 +1,271 @@
+/* The projection and the title share the same horizon. */
+.hero {
+  background: #080b0e url('/dust.webp') center/cover;
+  color: #fff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.universe,
+.shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+  object-position: 74% 48%;
+}
+.machine-cover :is(.universe, .particles, .meridian) {
+  inset: 52% auto auto min(74%, calc(50% + 440px));
+  transform: translate(-50%, -50%);
+  width: min(58vw, max(780px, 93svh), 1100px);
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+  animation: engage 820ms cubic-bezier(0.15, 0.74, 0.2, 1) both;
+}
+@keyframes engage {
+  from {
+    transform: translate(-46%, -51%) rotate(7deg) scale(1.06);
+  }
+}
+.shade {
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #07090ce8 0%, #080b0ebd 32%, transparent 74%),
+    linear-gradient(0deg, #05080c9c, transparent 40%, #06090b55);
+}
+.machine-cover .shade {
+  background:
+    linear-gradient(90deg, #080b0e77 0%, transparent 60%), linear-gradient(0deg, #080b0e95, transparent 16%);
+}
+.cockpit {
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(686px, calc(100svh - 96px), max(730px, 63vw));
+  padding-top: 84px;
+}
+.intro {
+  margin-block: auto;
+  padding: 50px 0 30px;
+}
+.call {
+  gap: 16px;
+  letter-spacing: 0.15em;
+  font: 800 1.3rem/1.1 var(--display);
+  color: var(--fire);
+}
+.call i {
+  display: block;
+  width: 44px;
+  height: 3px;
+  background: currentColor;
+}
+.hero h1 {
+  font-size: clamp(3rem, 6vw, 8rem);
+  max-width: 13ch;
+  line-height: 1.07;
+  letter-spacing: -0.025em;
+  margin: 20px 0 28px;
+  text-wrap: balance;
+}
+.hero h1.cosmic {
+  font: 800 clamp(5.5rem, 9.6vw, 11.7rem)/0.84 var(--display);
+  letter-spacing: -0.037em;
+  text-transform: uppercase;
+  width: max-content;
+  max-width: none;
+  margin: 18px 0 32px -0.032em;
+  transform: skewX(-5deg);
+  transform-origin: bottom left;
+}
+.hero p {
+  font-size: clamp(1.1rem, 1.38vw, 1.58rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.55;
+  max-width: min(40vw, 38em);
+  white-space: pre-line;
+}
+.actions {
+  margin-top: 38px;
+  gap: 15px;
+}
+.actions .btn {
+  min-width: 168px;
+  min-height: 54px;
+  gap: 32px;
+  font-size: 1.06rem;
+  letter-spacing: 0.06em;
+}
+.actions svg,
+.go,
+.split a svg,
+.port-next svg,
+.shelf-links svg {
+  transition: transform 0.18s;
+}
+.actions a:hover svg,
+.entry:hover .go,
+.split a:hover svg {
+  transform: translateX(4px);
+}
+.flight {
+  gap: 24px;
+  margin: 0 0 22px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.flight a,
+.location {
+  gap: 10px;
+  min-height: 48px;
+}
+.flight svg {
+  color: var(--fire);
+}
+.rule {
+  flex: 1;
+  height: 1px;
+  background: #ffffff4a;
+}
+.location {
+  font: 800 1.08rem var(--display);
+  letter-spacing: 0.12em;
+}
+.credit {
+  position: absolute;
+  right: 5%;
+  bottom: 5px;
+  background: var(--dark);
+}
+@media (max-width: 960px) {
+  .machine-cover :is(.universe, .particles, .meridian) {
+    width: 62vw;
+    left: 78%;
+    top: 48%;
+  }
+  .cockpit {
+    min-height: clamp(620px, 84svh, 755px);
+    padding-top: 72px;
+  }
+  .actions .btn {
+    min-width: 148px;
+    gap: 18px;
+  }
+  .hero p {
+    max-width: 40vw;
+    text-wrap: pretty;
+  }
+  .hero h1.cosmic {
+    font-size: 10vw;
+  }
+}
+@media (max-width: 700px) {
+  .machine-cover :is(.universe, .particles, .meridian) {
+    width: min(98vw, 445px);
+    left: 51%;
+    top: calc(62px + min(40vw, 182px));
+  }
+  .machine-cover .shade {
+    background: linear-gradient(0deg, #080b0e 16%, #080b0e9c 39%, transparent 61%);
+  }
+  .photo-cover .universe {
+    height: 70%;
+    object-position: 84% 40%;
+  }
+  .photo-cover .shade {
+    background: linear-gradient(0deg, #06080c 33%, #06080cd6 44%, transparent 75%);
+  }
+  .hero {
+    background-position: 72% center;
+  }
+  .cockpit {
+    min-height: calc(100svh - 100px);
+    padding-top: calc(69px + min(82vw, 372px));
+  }
+  .intro {
+    margin: auto 0;
+    padding: 12px 0 28px;
+  }
+  .hero h1.cosmic {
+    font-size: min(17.35vw, 7.2rem);
+    margin: 12px 0 20px;
+  }
+  .hero h1 {
+    max-width: none;
+    font-size: clamp(2.6rem, 10vw, 4.5rem);
+  }
+  .call {
+    font-size: 1.125rem;
+  }
+  .hero p {
+    max-width: 100%;
+    font-size: 1rem;
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+  .actions {
+    margin-top: 24px;
+    gap: 10px;
+  }
+  .actions .btn {
+    padding: 11px 10px;
+    min-width: 0;
+    min-height: 49px;
+    gap: 15px;
+    font-size: 1rem;
+    flex: 1;
+  }
+  .flight {
+    gap: 12px;
+    margin-bottom: 12px;
+    letter-spacing: 0;
+  }
+  .flight a,
+  .location {
+    gap: 6px;
+  }
+  .location {
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .machine-cover :is(.universe, .particles, .meridian) {
+    animation: none;
+  }
+}
+
+.particles {
+  position: absolute;
+  z-index: -2;
+}
+.motion-control {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff50;
+  border-radius: 50%;
+}
+.motion-control:hover {
+  background: #fff2;
+}
+:root:not([data-theme='ion']) .machine-cover {
+  background-image: radial-gradient(ellipse at 74% 50%, #f6421738, transparent 49%), url('/dust.webp');
+}
+@media (max-width: 370px) {
+  .location svg {
+    display: none;
+  }
+  .hero .flight {
+    gap: 6px;
+  }
+  .flight .location {
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+}

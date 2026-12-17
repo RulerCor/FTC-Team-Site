@@ -1,3 +1,4 @@
+import { ThemeSwitch, useIon } from './appearance';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -90,9 +91,10 @@ export function Links({ links }: { links: Menu[] }) {
   ));
 }
 export function Brand({ site }: { site: Site }) {
+  const ion = useIon();
   return (
     <a className="brand" aria-label={workspace ? '工作区首页' : '返回首页'} href={web('/')}>
-      <img src={site.site?.logo?.url || web('/orbit.svg')} alt="" />
+      <img src={site.site?.logo?.url || web(ion ? '/orbit.svg' : '/eclipse.svg')} alt="" />
       {site.site?.teamNumber || '0000'}
     </a>
   );
@@ -208,10 +210,19 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
       ) : (
         <>
           {!user && value.providers.length > 0 && (
-            <label>
-              邀请码（可选）
-              <input value={invite} onChange={(e) => code(e.target.value)} />
-            </label>
+            <details
+              className="provider-invite"
+              onToggle={(e) => {
+                if (!e.currentTarget.open) code('');
+              }}
+            >
+              <summary>使用工作区邀请码</summary>
+              <label>
+                工作区邀请码
+                <input value={invite} onChange={(e) => code(e.target.value)} />
+              </label>
+              {workspace && <a href="/manage#invite=">持有网站邀请链接？去网站注册 →</a>}
+            </details>
           )}
           {value.providers.map((p) => (
             <button key={p.id} className="btn ink" disabled={busy} onClick={() => act('login', p.id)}>
@@ -286,6 +297,7 @@ export function Header({ site, user, home }: { site: Site; user?: Account; home:
           <Brand site={site} />
           <nav>{navigation}</nav>
           <div className="tools">
+            <ThemeSwitch />
             <button className="icon" aria-label="搜索" onClick={() => open('站内搜索')}>
               <Search size={22} />
             </button>

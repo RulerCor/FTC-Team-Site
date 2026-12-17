@@ -174,7 +174,7 @@
 }
 .out-event:hover,
 .out-event:target {
-  background: #ffebe0;
+  background: var(--tint);
   color: var(--dark);
 }
 .out-event:target {
@@ -372,7 +372,7 @@
   color: white;
 }
 .out-colors span:nth-child(2) {
-  background: #ff6523;
+  background: var(--fire);
 }
 .out-merch {
   display: grid;
