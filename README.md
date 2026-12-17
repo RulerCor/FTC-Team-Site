@@ -29,10 +29,10 @@ pnpm portal
 - Edit the homepage for the team number, name, logo and background. Choose a season before adding robot versions, then link components to each version. Assign resources and videos to an event to populate its page. Navigation changes affect discoverability. Withdraw a record to remove public access.
 - 在「首页口号与主图」设置队号、队名、队标和背景。添加赛季后选择所属赛季建立机器人版本，再为各版添加同名机构。发布视频或资料时选择对应活动，活动页会自动收录。调整导航仅改变入口，停止公开请使用「撤下」。
 - The portal uses its own invitation accounts and SQLite store in `.data/portal`. Keep uploads and the database private. Only share approved content. Public messages require author consent and manual review. Inbox entries and public answers expire after 90 days. Merchandise is a showcase with inquiries.
-- Switch between Eclipse and Ion in the header. The browser remembers your choice. The built-in artwork supports pausing and respects reduced motion. A custom cover takes precedence.
+- The red mechanical orbit reacts to clicks, taps and keyboard input. Pause it from the homepage. Reduced motion settings and custom cover images take precedence.
 - Send each new member a private, single-use invitation. They can open it directly or paste it on the registration page. The portal signs them in after registration.
 - Manage resource sections at `/manage?kind=resource`. Admins can rename and reorder sections, pin resources and move a whole section. Editors can assign new and unfiled resources. Public workspace entries appear under matching category or tag names.
-- 顶栏可切换赤红奇点和青柠轨道，偏好保存在当前浏览器。默认主图支持轨道动画、点击反馈和暂停。自定义主图会保留原图，系统开启减少动态效果后停用动画。
+- 默认首页采用红色机械轨道，点击或用键盘激活可加速。底部可暂停动画。系统开启减少动态效果时停用动画，上传自定义封面后优先展示原图。
 - 在「网站管理 → 账号与邀请」选择身份，单独分享一次性链接。收件人可以直接打开或在注册页粘贴链接。验证后刷新可继续，注册成功后自动登录。邀请未使用前请勿公开地址栏内容。
 - 访问 `/manage?kind=resource` 管理门户资料。管理员可增删、排序和重命名分区，置顶、移动单条或整区资料。清空分区后才能删除，包括已撤下的资料。编辑可在发布时选择分区、给未分区的资料归类。资料页支持组合筛选和分享筛选后的地址。工作区公开资料按同名分类或标签显示，访问控制仍由工作区负责。
 - 门户使用独立邀请账号与 SQLite 数据库，数据保存在 `.data/portal`。请保护数据库与附件，仅发布已获授权的资料。留言或问题须经提交者同意、队伍答复并审核后才能公开。来信与答复保留 90 天。周边栏目提供展示与咨询。

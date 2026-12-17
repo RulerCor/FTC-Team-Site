@@ -1,4 +1,3 @@
-import { useIon } from './appearance';
 import { OrbitMotion } from './orbitMotion';
 import {
   ArrowDown,
@@ -25,11 +24,9 @@ import {
 } from './api';
 import { Notice, Target, Pager, SearchBox } from './shell';
 export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; city?: string }) {
-  const art = useIon() ? 'orbital' : 'eclipse';
   const cosmic = b.heading?.trim().toLowerCase() === 'ftc robotics';
   return (
     <section className={b.image ? 'hero photo-cover' : 'hero machine-cover'}>
-      {!b.image && <div className="meridian" aria-hidden />}
       <img
         fetchPriority="high"
         className="universe"
@@ -38,11 +35,9 @@ export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; 
             ? { objectPosition: `${b.image.focus.x * 100}% ${b.image.focus.y * 100}%` }
             : undefined
         }
-        src={b.image?.url || web('/' + art + '.webp')}
+        src={b.image?.url || web('/eclipse.webp')}
         srcSet={
-          b.image
-            ? undefined
-            : web('/' + art + '-small.webp') + ' 860w, ' + web('/' + art + '.webp') + ' 1840w'
+          b.image ? undefined : web('/eclipse-small.webp') + ' 860w, ' + web('/eclipse.webp') + ' 1840w'
         }
         sizes={b.image ? undefined : '(max-width:700px) 100vw, 60vw'}
         alt={b.image?.alt || ''}

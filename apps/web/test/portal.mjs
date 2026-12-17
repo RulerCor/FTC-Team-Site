@@ -74,17 +74,16 @@ test(
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.getByRole('button', { name: '暂停轨道动画' }).click();
     await page.getByRole('button', { name: '播放轨道动画' }).click();
-    await page.getByRole('button', { name: /切换主题，当前为赤红/ }).click();
-    await page.waitForFunction(
-      () =>
-        document.documentElement.dataset.theme === 'ion' &&
-        document.querySelector('.universe').currentSrc.includes('orbital'),
-    );
+    const core = page.getByRole('button', { name: '加速轨道' });
+    await core.focus();
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => localStorage.setItem('ftc-appearance', 'ion'));
+    await go('/');
+    await page.waitForFunction(() => document.querySelector('.universe')?.currentSrc.includes('eclipse'));
+    assert.equal(await page.locator('.theme-switch').count(), 0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await go('/community/message');
-    await page.getByRole('button', { name: /切换主题，当前为青柠/ }).waitFor();
     await page.locator('[name=a0]').fill('试运行');
-    await page.locator('.theme-switch').click();
     assert.equal(await page.locator('[name=a0]').inputValue(), '试运行');
     await page.locator('[name=allow]').check();
     await page.locator('[name=consent]').check();

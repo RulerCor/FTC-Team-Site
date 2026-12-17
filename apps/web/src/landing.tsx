@@ -1,4 +1,3 @@
-import { ThemeSwitch, useIon } from './appearance';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, ArrowUpRight, Menu, Search, UserRound, CalendarDays, FolderOpen } from 'lucide-react';
 import { lazy, Suspense, useState, useEffect } from 'react';
@@ -95,7 +94,6 @@ function Reviewed() {
   );
 }
 function Shell({ items, wall, workspace, sections: departments }: PublicData) {
-  const ion = useIon();
   const home = items.find((i) => i.kind === 'home'),
     name = home?.title || 'FTC Robotics',
     team = home?.category || 'FTC';
@@ -138,7 +136,7 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     .slice(0, 3);
   return (
-    <LogoContext.Provider value={home?.url || (ion ? '/orbit.svg' : '/eclipse.svg')}>
+    <LogoContext.Provider value={home?.url || '/orbit.svg'}>
       <header className={page ? '' : 'over'} id="top">
         <div className="top">
           <Brand site={site} />
@@ -154,7 +152,6 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
               ))}
           </nav>
           <div className="tools">
-            <ThemeSwitch />
             <a href="/search" aria-label="搜索" className="icon">
               <Search />
             </a>
