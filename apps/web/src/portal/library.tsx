@@ -1,8 +1,10 @@
+import { returnUrl } from './readingPosition';
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Download, Play, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Play, Search } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './library.css';
 import { saveFile, downloadableBlock } from './downloads';
+import { DownloadAction } from './transfers';
 import { ResourceShelf } from './resources';
 
 const routes: Record<string, string> = {
@@ -78,9 +80,7 @@ function Attachment({ item }: { item: Entry }) {
         {host && host !== 'ftc-events.firstinspires.org' && ' · ' + host} <ArrowUpRight aria-hidden />
       </a>
       {local && item.kind !== 'video' && (
-        <a className="btn outline" href={url} download>
-          下载文件 <Download aria-hidden />
-        </a>
+        <DownloadAction className="btn outline" filename={item.title} href={url} caption="下载文件" />
       )}
     </div>
   );
@@ -95,9 +95,12 @@ function Reading({ body }: { body: string }) {
         if (i % 3 === 1)
           return (
             <div className="lib-source" key={i}>
-              <button type="button" className="btn" onClick={() => saveFile(part, blocks[i + 1])}>
-                下载 {part} <Download aria-hidden />
-              </button>
+              <DownloadAction
+                className="btn"
+                filename={part}
+                caption={'下载 ' + part}
+                generate={() => saveFile(part, blocks[i + 1])}
+              />
               <pre>
                 <code>{blocks[i + 1]}</code>
               </pre>
@@ -158,7 +161,7 @@ function Detail({
 }) {
   const item = list.find((entry) => entry.id === slug);
   const backLink = (
-    <a className="lib-back" href={path}>
+    <a className="lib-back" href={returnUrl(path)}>
       <ArrowLeft aria-hidden />
       返回{back}
     </a>
@@ -235,8 +238,9 @@ export function Team({ items, team, name, slug }: PageProps) {
   return (
     <div className="lib-root">
       <section className="piece lib-intro">
-        <div className="lib-number" aria-label={'FTC ' + team}>
-          <span>FTC</span>#{team}
+        <div className="lib-number" data-long={team.length > 5 || undefined} aria-label={'FTC ' + team}>
+          <span>FTC</span>
+          <strong>#{team}</strong>
         </div>
         <div>
           <h2>{intro[0]?.title || name}</h2>
@@ -351,7 +355,7 @@ export function Memories({ items }: PageProps) {
   return (
     <section className="piece lib-root lib-strip">
       <div className="split">
-        <h2>美好的回忆</h2>
+        <h2>战队影像</h2>
         <a href="/media?type=photo">
           查看相册 <ArrowRight aria-hidden />
         </a>
@@ -463,6 +467,7 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
                   <input
                     type="search"
                     placeholder="标题、正文或标签"
+                    maxLength={120}
                     value={q}
                     onChange={(e) => change({ q: e.target.value })}
                   />
@@ -492,10 +497,22 @@ function Catalog({ items, slug, path }: PageProps & { path: keyof typeof indexNa
               )}
             </div>
             <div className="split lib-count">
-              <strong role="status">{total ? '共 ' + total + ' 条' : '没有匹配的内容'}</strong>
-              <button type="button" onClick={() => change(clear)}>
-                清除筛选
-              </button>
+              <h2 className="result-count">
+                <span role="status">{total ? '共 ' + total + ' 条' : '没有匹配的内容'}</span>
+              </h2>
+              {Object.values(filters).some(Boolean) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    change(clear);
+                    document
+                      .querySelector<HTMLInputElement>('.lib-search input')
+                      ?.focus({ preventScroll: true });
+                  }}
+                >
+                  清除筛选
+                </button>
+              )}
             </div>
             {media ? <Photos list={matches} query={query} /> : <Rows list={matches} query={query} />}
           </div>

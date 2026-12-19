@@ -1,3 +1,4 @@
+import { useDecision } from './decision';
 import { useState, type FormEvent } from 'react';
 import { api, labels, query, useApi, web, workspace, type Page } from './api';
 import { Modal, Notice, Pager } from './shell';
@@ -21,6 +22,7 @@ function grant(form: FormData) {
   return { evidence: form.get('evidence'), expiresAt: new Date(String(form.get('expiresAt'))).toISOString() };
 }
 function Approval({ asset, close }: { asset: Asset; close: () => void }) {
+  const ask = useDecision();
   const task = useTask(),
     img = asset.media_type === 'image';
   const url = '/editor/assets/' + asset.id;
@@ -103,8 +105,18 @@ function Approval({ asset, close }: { asset: Asset; close: () => void }) {
       <button
         className="btn outline"
         disabled={task.busy}
-        onClick={() => {
-          const reason = prompt('停用后全站不可访问，恢复需要重新上传。请填写原因。');
+        onClick={async () => {
+          const reason = await ask({
+            title: '全站停用素材？',
+            description: (
+              <p>
+                停用后，所有页面都无法访问 <strong>{asset.filename}</strong>。恢复需要重新上传。
+              </p>
+            ),
+            reason: '停用原因',
+            action: '确认停用',
+            danger: true,
+          });
           if (reason)
             task.run(async () => {
               await api(
@@ -206,6 +218,7 @@ type RecordData = {
   };
 };
 function RecordEditor({ person }: { person?: RecordData }) {
+  const ask = useDecision();
   const task = useTask(),
     r = person?.record,
     p = person?.profile;
@@ -319,8 +332,18 @@ function RecordEditor({ person }: { person?: RecordData }) {
               <button
                 className="btn outline"
                 disabled={task.busy}
-                onClick={() => {
-                  const reason = prompt('立即撤销全部公开授权并下线简介。请填写原因。');
+                onClick={async () => {
+                  const reason = await ask({
+                    title: '撤销公开授权？',
+                    description: (
+                      <p>
+                        <strong>{r?.name}</strong> 的全部授权将立即撤销，已发布的简介也将下线。
+                      </p>
+                    ),
+                    reason: '撤销原因',
+                    action: '确认撤销',
+                    danger: true,
+                  });
                   if (reason)
                     task.run(async () => {
                       await api(url + '/consent', { action: 'revoke', reason }, 'PUT');

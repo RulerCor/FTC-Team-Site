@@ -1,8 +1,49 @@
-import { useState, useRef } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import { request, reason, type Wall } from './client';
+import { useLayoutEffect, useState, useRef } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
+import { request, reason, UnknownResponse, type Wall } from './client';
 import { forms, contactOptional, shareable } from './forms';
 import type { PageProps } from './model';
+function Receipt({ id, title, registration }: { id: string; title: string; registration: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const value = useRef<HTMLInputElement>(null);
+  const [copied, report] = useState('');
+  useLayoutEffect(() => {
+    heading.current?.focus();
+  }, []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(id);
+      report('回执编号已复制');
+    } catch {
+      value.current?.select();
+      report('请手动复制选中的回执编号。');
+    }
+  }
+  return (
+    <section className="stack port-receipt">
+      <h2 tabIndex={-1} ref={heading}>
+        <Check size={32} aria-hidden /> 已收到{title}
+      </h2>
+      <div className="receipt-copy">
+        <label>
+          回执编号
+          <input ref={value} readOnly value={id} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+        <button className="btn ink" onClick={copy}>
+          <Copy size={19} aria-hidden />
+          复制编号
+        </button>
+      </div>
+      {copied && <p role="status">{copied}</p>}
+      <p>请保存编号，便于后续联系或申请删除。{registration && '实际名额以队伍确认结果为准。'}</p>
+      <div>
+        <a className="btn outline" href="/community">
+          <ArrowLeft size={19} aria-hidden /> 返回交流与报名
+        </a>
+      </div>
+    </section>
+  );
+}
 function Submission({ slug, items }: PageProps) {
   const [title, ...fields] = forms[slug];
   const [busy, setBusy] = useState(false),
@@ -21,28 +62,25 @@ function Submission({ slug, items }: PageProps) {
   );
   const intent = useRef({ id: '', payload: '' });
   const optional = contactOptional.includes(slug);
-  if (receipt)
-    return (
-      <section className="stack">
-        <h2>已收到{title}</h2>
-        <p role="status">回执编号　{receipt}</p>
-        <p>请保存编号，便于后续联系或申请删除。{slug === 'event' && '实际名额以队伍确认结果为准。'}</p>
-        <div>
-          <a className="btn ink" href="/community">
-            返回交流与报名
-          </a>
-        </div>
-      </section>
-    );
+  if (receipt) return <Receipt id={receipt} title={title} registration={slug === 'event'} />;
   return (
-    <section className="stack">
-      <a href="/community">← 全部交流入口</a>
-      <h2>{title}</h2>
+    <section className="submission">
+      <div className="submission-head">
+        <a href="/community">
+          <ArrowLeft size={18} aria-hidden /> 全部交流入口
+        </a>
+        <h2>{title}</h2>
+        {slug !== 'event' && target && <strong>关于　{target.title}</strong>}
+      </div>
       {slug === 'event' && !events.length ? (
-        <>
+        <div className="stack port-form">
           <p>目前没有开放报名的活动。</p>
-          <a href="/events">查看活动日历 →</a>
-        </>
+          <div>
+            <a className="btn ink" href="/events">
+              查看活动日历 <ArrowRight aria-hidden />
+            </a>
+          </div>
+        </div>
       ) : (
         <form
           className="stack port-form"
@@ -66,7 +104,11 @@ function Submission({ slug, items }: PageProps) {
               const result = await request<{ id: string }>('submit', { ...payload, id: intent.current.id });
               setReceipt(result.id);
             } catch (e) {
-              setStatus(reason(e));
+              setStatus(
+                e instanceof TypeError || e instanceof UnknownResponse
+                  ? '未收到回执。请保留本页，网络恢复后原样提交，可取回同一编号。'
+                  : reason(e),
+              );
             } finally {
               setBusy(false);
             }
@@ -88,9 +130,7 @@ function Submission({ slug, items }: PageProps) {
                 ))}
               </select>
             </label>
-          ) : (
-            target && <strong>关于　{target.title}</strong>
-          )}
+          ) : null}
           {fields.map((f, i) => (
             <label key={f}>
               {f}
@@ -107,7 +147,7 @@ function Submission({ slug, items }: PageProps) {
             回复邮箱或其他联系方式{optional ? '（选填）' : ''}
             <input name="contact" required={!optional} maxLength={180} />
           </label>
-          <p>
+          <p className="privacy-note">
             联系方式仅供负责跟进的队员查看。来信和答复最多保存 90
             天。请勿填写证件号、家庭住址或他人隐私。未成年人请与监护人一起填写。
           </p>
@@ -123,8 +163,8 @@ function Submission({ slug, items }: PageProps) {
           </label>
           {status && <p role="alert">{status}</p>}
           <div>
-            <button disabled={busy} className="btn ink">
-              {busy ? '正在提交…' : '提交' + title}
+            <button disabled={busy} className="btn">
+              {busy ? '正在提交…' : '提交' + title} <ArrowRight size={19} aria-hidden />
             </button>
           </div>
         </form>
@@ -138,9 +178,11 @@ export function Community(props: PageProps & { wall: Wall[] }) {
     <>
       <section className="piece">
         <a href="/community/engineering" className="port-call">
-          <h2>提出一个工程问题</h2>
-          <ArrowUpRight size={38} />
-          <p>谁遇到了困难？在哪个场景发生？现在怎么解决？</p>
+          <div>
+            <h2>提出一个工程问题</h2>
+            <p>告诉我们遇到困难的场景和目前的解决办法。</p>
+          </div>
+          <ArrowUpRight size={36} aria-hidden />
         </a>
         <div className="port-directory">
           {Object.entries(forms)

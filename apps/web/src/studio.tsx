@@ -1,3 +1,4 @@
+import { useDecision } from './decision';
 import { useState } from 'react';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import {
@@ -89,20 +90,53 @@ function Editor({ site, user, initial, kind }: { initial?: Doc; kind: string } &
       info('草稿已保存');
     });
   }
-  function command(action: string, revision?: number) {
+  const ask = useDecision();
+  async function command(action: string, revision?: number) {
     if (!doc) return;
-    const reason = ['withdraw', 'return'].includes(action)
-      ? prompt(action === 'withdraw' ? '撤回后访客将无法访问。请填写撤回原因。' : '请填写修改意见。')?.trim()
-      : undefined;
-    if (['withdraw', 'return'].includes(action) && !reason) return;
+    let reason: string | undefined;
+    if (action === 'return' || action === 'withdraw') {
+      const withdrawing = action === 'withdraw';
+      const note = await ask({
+        title: withdrawing ? '撤回发布？' : '退回稿件？',
+        description: (
+          <p>
+            <strong>{data.title}</strong> {withdrawing ? '将立即停止公开。' : '将退回编辑修改。'}
+          </p>
+        ),
+        action: withdrawing ? '确认撤回' : '退回修改',
+        reason: withdrawing ? '撤回原因' : '修改意见',
+        danger: withdrawing,
+      });
+      if (!note) return;
+      reason = note;
+    }
     if (
       action === 'publish' &&
-      !confirm(
-        `确认发布《${data.title}》？${data.visibility === 'team' ? '仅队内可见。' : '访客将能看到此次变更。'}`,
-      )
+      !(await ask({
+        title: '发布这份稿件？',
+        description: (
+          <p>
+            <strong>{data.title}</strong>{' '}
+            {data.visibility === 'team' ? '仅队内可见。' : '发布后，访客将能看到此次变更。'}
+          </p>
+        ),
+        action: '确认发布',
+      }))
     )
       return;
-    if (action === 'restore' && !confirm(`将 v${revision} 恢复为新草稿？当前线上版本不会改变。`)) return;
+    if (
+      action === 'restore' &&
+      !(await ask({
+        title: '恢复为新草稿？',
+        description: (
+          <p>
+            将使用 <strong>v{revision}</strong> 的内容，当前线上版本保持不变。
+          </p>
+        ),
+        action: '恢复草稿',
+      }))
+    )
+      return;
     task.run(async () => {
       await api(endpoint + '/commands', { expectedVersion: doc.version, action, reason, revision });
       saved(await api<Doc>(endpoint));

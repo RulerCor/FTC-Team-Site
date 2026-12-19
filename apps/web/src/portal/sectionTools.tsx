@@ -1,3 +1,4 @@
+import { useDecision } from '../decision';
 import { useState } from 'react';
 import type { Desk, Row } from './client';
 import type { Section } from './model';
@@ -52,22 +53,43 @@ export function SectionField({ row, desk }: { row: Row; desk: Desk }) {
 }
 
 function MoveTo({ desk, group, move }: { desk: Desk; group: Group; move: (id: string) => void }) {
+  const ask = useDecision();
   const [to, choose] = useState('');
   const destination = desk.sections.find((s) => s.id === to);
   const hidden = group.rows.filter((r) => !r.visible).length;
+  const counts = new Map<string, number>();
+  for (const row of group.rows) counts.set(row.data.title, (counts.get(row.data.title) ?? 0) + 1);
   return (
     <form
       className="section-line"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if (!destination) return;
         const count = group.rows.length;
-        const subject =
-          count === 1
-            ? '「' + group.rows[0].data.title + '」'
-            : '「' + group.name + '」的全部 ' + count + ' 条资料';
-        const note = hidden ? '其中 ' + hidden + ' 条仍会保持撤下。' : '';
-        if (confirm('将' + subject + '移至「' + destination.name + '」？' + note)) move(to);
+        const origin = sectionName(desk.sections, group.id);
+        if (
+          await ask({
+            title: '移动 ' + count + ' 条资料？',
+            action: '移至' + destination.name,
+            description: (
+              <>
+                <p>
+                  从 <strong>{origin}</strong> 移到 <strong>{destination.name}</strong>。
+                </p>
+                {!!hidden && <p>{hidden} 条已撤下的资料仍会保持撤下。</p>}
+                <ul>
+                  {group.rows.map((r) => (
+                    <li key={r.id}>
+                      {r.data.title}
+                      {(counts.get(r.data.title) ?? 0) > 1 && ' · ' + r.id}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ),
+          })
+        )
+          move(to);
       }}
     >
       <select aria-label="移至分区" required value={to} onChange={(e) => choose(e.target.value)}>
@@ -109,7 +131,7 @@ export function ResourceActions({ desk, row, save }: Tools & { row: Row }) {
       {moving && (
         <MoveTo
           desk={desk}
-          group={{ id: data.section ?? '', name: data.title, rows: [row] }}
+          group={{ id: data.section ?? '', name: sectionName(desk.sections, data.section), rows: [row] }}
           move={(section) => save('resource-meta', { ...payload, section }, () => toggle(false))}
         />
       )}
@@ -118,6 +140,7 @@ export function ResourceActions({ desk, row, save }: Tools & { row: Row }) {
 }
 
 function GroupControls({ desk, save, group, deleted }: Tools & { group: Group; deleted: () => void }) {
+  const ask = useDecision();
   const [mode, show] = useState<'rename' | 'move'>();
   const { id, name, rows } = group;
   const index = desk.sections.findIndex((s) => s.id === id);
@@ -153,8 +176,17 @@ function GroupControls({ desk, save, group, deleted }: Tools & { group: Group; d
               )}
               {id && !rows.length && (
                 <button
-                  onClick={() =>
-                    confirm('删除空分区「' + name + '」？原分区链接将失效。') && commit('delete')
+                  onClick={async () =>
+                    (await ask({
+                      title: '删除空分区？',
+                      description: (
+                        <p>
+                          <strong>{name}</strong> 的原分区链接将失效。
+                        </p>
+                      ),
+                      action: '删除分区',
+                      danger: true,
+                    })) && commit('delete')
                   }
                 >
                   删除空分区

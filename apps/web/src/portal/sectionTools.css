@@ -37,7 +37,7 @@
   flex: 1 1 16rem;
 }
 .section-group {
-  border-top: 1px solid currentColor;
+  border-top: 1px solid var(--line);
   padding-block: 8px;
 }
 .section-desk :is(button, .btn) {
@@ -58,7 +58,7 @@
   padding-inline: 8px;
   margin-right: 10px;
 }
-.section-desk .port-letter > strong {
+.section-desk .port-letter > div > strong {
   display: block;
   font-size: 1.25rem;
   margin-top: 6px;
@@ -72,7 +72,7 @@
 }
 .section-desk button:disabled {
   opacity: 1;
-  background: #f5f5f0;
+  background: #f3f4f6;
   border: 1px dashed currentColor;
   color: #343634;
 }
@@ -82,4 +82,23 @@
 .section-desk :focus-visible {
   outline: 3px solid #121418;
   outline-offset: 2px;
+}
+
+.section-tools details[open] {
+  background: white;
+  padding: 0 clamp(14px, 1.65vw, 26px) 14px;
+}
+.section-tools > .section-line[role='group'] button:not([aria-pressed='true']) {
+  border-bottom: 1px solid #878e96;
+}
+.section-group .section-line {
+  column-gap: 6px;
+}
+@media (max-width: 540px) {
+  .section-desk .section-line button {
+    padding-inline: 9px;
+  }
+  .section-desk form.section-line > .btn {
+    flex: 1 1 auto;
+  }
 }

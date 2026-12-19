@@ -35,7 +35,6 @@ test('访客导航、队内下载、审核发布和撤回', { timeout: 90000 }, 
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(7000);
-  page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? '核验撤回流程' : undefined));
   const text = (s) => page.getByText(s, { exact: true }).first();
   const click = (s) => text(s).click();
   const fill = (label, s) => page.getByLabel(label, { exact: true }).fill(s);
@@ -78,6 +77,7 @@ test('访客导航、队内下载、审核发布和撤回', { timeout: 90000 }, 
   await click('送审');
   await text('已送审').waitFor();
   await click('发布');
+  await page.getByRole('dialog').getByRole('button', { name: '确认发布' }).click();
   await text('已发布').waitFor();
   const edit = page.url(),
     live = await text('查看线上版本').getAttribute('href');
@@ -86,6 +86,8 @@ test('访客导航、队内下载、审核发布和撤回', { timeout: 90000 }, 
   await visitor.getByText('正文联调示例。', { exact: true }).waitFor();
   await page.goto(edit);
   await click('撤回');
+  await fill('撤回原因', '核验撤回流程');
+  await click('确认撤回');
   await text('已撤回').waitFor();
   await visitor.reload();
   await visitor.getByText('内容不存在或已停止公开').waitFor();

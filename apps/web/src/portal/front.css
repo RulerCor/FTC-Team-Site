@@ -1,0 +1,350 @@
+.dispatch {
+  flex: 1;
+  display: flex;
+  gap: clamp(18px, 3vw, 48px);
+  align-items: center;
+  min-width: 0;
+}
+.dispatch > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.dispatch a,
+.dispatch-type,
+.dispatch-pages,
+.dispatch-pages button {
+  display: flex;
+  align-items: center;
+}
+.dispatch a {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 58px;
+  gap: clamp(12px, 1.75vw, 34px);
+  flex-wrap: nowrap;
+  text-align: left;
+  font-weight: 700;
+}
+.dispatch-type {
+  flex: none;
+  gap: 10px;
+  color: var(--lit);
+  max-width: min(100%, 13em);
+}
+.dispatch time {
+  font: 700 clamp(1.12rem, 1.52vw, 1.6rem)/1 var(--display);
+  white-space: nowrap;
+}
+.dispatch strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: clamp(1.08rem, 1.37vw, 1.6rem);
+  line-height: 1.5;
+}
+.dispatch a:hover {
+  color: var(--lit);
+}
+.dispatch a > svg {
+  transition: transform 0.22s var(--ease);
+}
+.dispatch a:hover > svg {
+  transform: translate(3px, -3px);
+}
+.dispatch-pages {
+  margin-right: clamp(24px, 5vw, 92px);
+  flex: none;
+  gap: 3px;
+  font: 680 1rem var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.dispatch-pages button {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+.dispatch-pages button:hover {
+  background: #24272c;
+  color: white;
+}
+.dispatch-pages button:active {
+  background: var(--fire);
+  color: var(--dark);
+}
+.front {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(50px, 6.4vw, 110px);
+  padding-block: clamp(50px, 6vw, 92px);
+}
+.front .split {
+  margin-bottom: 26px;
+}
+.front-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  gap: clamp(36px, 6vw, 108px);
+}
+.front-lead:empty {
+  display: none;
+}
+.front-lead > :only-child {
+  grid-column: 1/-1;
+}
+.season-index {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.season-index .segments button {
+  font: 750 1.1rem var(--display);
+}
+.season-view {
+  position: relative;
+  isolation: isolate;
+  display: block;
+}
+.season-view strong {
+  display: block;
+  font: 900 clamp(3.8rem, 7.5vw, 8.75rem)/1 var(--display);
+  font-stretch: 72%;
+  letter-spacing: -0.04em;
+  margin-left: -0.04em;
+}
+.season-view:hover {
+  color: var(--accent-ink);
+}
+.season-view span {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 700;
+  margin-top: 20px;
+}
+.season-view span svg {
+  color: var(--accent-ink);
+}
+.season-view p {
+  font: 720 1.24rem var(--display);
+  margin-top: 8px;
+}
+.season-view img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  margin-top: 20px;
+  max-height: 360px;
+}
+.story {
+  display: flex;
+  align-items: center;
+  min-height: 112px;
+  padding: 24px 0;
+  gap: 18px;
+  border-block-start: 1px solid var(--line);
+}
+.story:nth-child(2) {
+  border-color: var(--dark);
+}
+.story img {
+  width: 110px;
+  aspect-ratio: 1.4;
+  object-fit: cover;
+}
+.story svg {
+  margin-left: auto;
+  transition: transform 0.22s var(--ease);
+}
+.story:hover svg {
+  transform: translate(3px, -3px);
+}
+.story h3 {
+  margin-top: 8px;
+}
+.story span {
+  font-weight: 600;
+  line-height: 1.5;
+}
+.shelf-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.shelf-links a {
+  background: white;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  padding: 28px;
+}
+.shelf-links svg:first-child {
+  grid-column: 1/-1;
+}
+.shelf-links strong {
+  font-size: 1.32rem;
+}
+.shelf-links a:hover {
+  background: var(--dark);
+  color: white;
+}
+.shelf-links a:hover svg:first-child {
+  color: var(--lit);
+}
+.port-call {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--dark);
+  color: white;
+  gap: 22px;
+  padding: clamp(28px, 4vw, 64px);
+}
+.port-call:hover {
+  color: white;
+  background: #1b1e25;
+}
+.port-call p {
+  max-width: 36em;
+  margin-top: 16px;
+  font-size: 1.1rem;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+.port-call > svg:last-child {
+  color: var(--lit);
+}
+.belt-sketch {
+  width: 33%;
+  max-width: 360px;
+  transform: rotate(-9deg);
+}
+svg.belt-sketch {
+  stroke-width: 1;
+}
+.front-more {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 30px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dispatch strong,
+  .season-view > div {
+    animation: copy-in 0.23s var(--ease);
+  }
+  @keyframes copy-in {
+    from {
+      opacity: 0.4;
+      transform: translateX(-6px);
+    }
+  }
+  .port-call:hover .belt-sketch path:first-child {
+    stroke-dasharray: 4 2;
+    animation: roll 2s linear infinite;
+  }
+  @keyframes roll {
+    to {
+      stroke-dashoffset: -72;
+    }
+  }
+}
+@media (max-width: 960px) {
+  .front-lead,
+  .front-more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shelf-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dispatch {
+    gap: 8px;
+  }
+  .dispatch a {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  .dispatch a > svg {
+    display: none;
+  }
+  .dispatch strong {
+    flex: 0 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .flight .further span {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .dispatch {
+    padding-block: 14px;
+    justify-content: space-between;
+  }
+  .dispatch-pages {
+    margin-right: 0;
+    gap: 0;
+  }
+  .dispatch-pages span {
+    display: none;
+  }
+  .dispatch time {
+    font-size: 1rem;
+  }
+  .dispatch-type svg {
+    display: none;
+  }
+  .dispatch a {
+    column-gap: 8px;
+  }
+  .dispatch strong {
+    -webkit-line-clamp: 1;
+  }
+  .shelf-links a {
+    padding: 18px;
+    gap: 14px;
+  }
+  .shelf-links strong {
+    font-size: 1.12rem;
+  }
+  .shelf-links svg:first-child {
+    width: 26px;
+  }
+  .port-call {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 22px 12px;
+    padding: 24px;
+  }
+  .port-call .belt-sketch {
+    grid-area: 1/1/2/-1;
+    width: 80%;
+    margin: 12px auto;
+  }
+  .port-call p {
+    font-size: 1rem;
+  }
+  .story {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .story img {
+    width: 100%;
+  }
+  .story div {
+    flex: 1;
+  }
+}
+@media (max-width: 370px) {
+  .dispatch a {
+    gap: 2px 9px;
+  }
+  .shelf-links a {
+    padding: 16px 12px;
+    gap: 10px;
+  }
+}

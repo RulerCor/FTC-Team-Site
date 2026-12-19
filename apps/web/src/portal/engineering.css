@@ -12,8 +12,8 @@
 }
 
 .eng-options {
-  margin-bottom: 32px;
-  gap: 10px;
+  margin-bottom: 28px;
+  gap: 0;
 }
 
 .eng-photo {
@@ -89,7 +89,7 @@
 .eng-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 2px;
+  gap: 1px;
 }
 
 .eng-stages button,
@@ -98,7 +98,8 @@
   align-items: center;
   justify-content: center;
   gap: clamp(8px, 1vw, 18px);
-  padding: 20px 8px;
+  padding: 14px 8px;
+  min-height: 54px;
   background: var(--dark);
   color: white;
   font-weight: 700;
@@ -124,7 +125,7 @@
 }
 
 .eng-stages svg {
-  width: clamp(54px, 6vw, 110px);
+  width: clamp(48px, 5vw, 86px);
 }
 
 .eng-stages span {
@@ -151,7 +152,8 @@
 }
 
 .eng-table th {
-  font: 800 clamp(2rem, 5.2vw, 6rem)/1.05 var(--display);
+  font: 850 clamp(1.6rem, 4.2vw, 4.6rem)/1.05 var(--display);
+  font-stretch: 77%;
   letter-spacing: -0.02em;
 }
 
@@ -178,29 +180,85 @@
   aspect-ratio: 3 / 2;
 }
 
+.eng-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  background: #fff;
+  border-bottom: 2px solid var(--dark);
+}
 .eng-question {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px var(--eng-pad);
+  display: grid;
+  align-content: center;
+  gap: 18px;
   padding: var(--eng-pad);
-  background: white;
-  border-bottom: 2px solid;
-  font-size: 1.125rem;
 }
-
+.eng-question:only-child {
+  grid-column: 1/-1;
+}
 .eng-question strong {
-  border-left: 5px solid var(--fire);
-  padding-left: 14px;
-  line-height: 1.85;
-  align-self: start;
+  font-size: clamp(1.38rem, 2.25vw, 2.1rem);
 }
-
-.eng-question div {
-  flex: 1 1 32rem;
-  max-width: 46em;
+.eng-question p {
   text-wrap: pretty;
 }
-
+.eng-question p + p {
+  margin-top: 14px;
+}
+.mechanism {
+  margin: 0;
+  min-width: 0;
+  padding: 18px var(--eng-pad);
+  display: grid;
+  align-items: center;
+  color: white;
+  background: #131820;
+}
+.mechanism > svg {
+  width: 100%;
+  display: block;
+}
+.mechanism figcaption {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  min-height: 5.25rem;
+}
+.mechanism figcaption p {
+  grid-column: 1/-1;
+  line-height: 1.6;
+}
+.mechanism figcaption button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: white;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.mechanism figcaption button:hover {
+  background: #ffffff21;
+}
+.mechanism figcaption button:active {
+  background: var(--fire);
+  color: var(--dark);
+}
+@media (max-width: 780px) {
+  .eng-guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mechanism {
+    padding: 14px 18px;
+  }
+  .mechanism > svg {
+    max-width: 430px;
+    margin: auto;
+  }
+  .eng-question {
+    gap: 8px;
+  }
+}
 .eng-demo {
   margin-bottom: 18px;
   justify-content: space-between;
@@ -253,6 +311,7 @@
 
 .eng-readout span {
   font: 800 clamp(2.25rem, 4vw, 4rem)/1 var(--display);
+  font-stretch: 85%;
   color: var(--fire);
 }
 
@@ -265,13 +324,14 @@
 
 .eng-steps {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 1px;
 }
 
 .eng-steps button {
   padding: 10px 2px;
   min-height: 48px;
-  border: 1px solid white;
+  border: 0;
+  background: #29323e;
 }
 
 .eng-steps button[aria-pressed='true'] {
@@ -295,7 +355,7 @@
   margin: 0;
   border: none;
   cursor: pointer;
-  accent-color: #b73900;
+  accent-color: var(--accent-ink);
 }
 
 .eng-note {
@@ -317,7 +377,8 @@
   }
 
   .eng-stages span {
-    font-size: clamp(1.25rem, 5vw, 1.75rem);
+    font-size: clamp(1.12rem, 5vw, 1.75rem);
+    font-stretch: 82%;
   }
 
   .eng-drawing p {
@@ -331,7 +392,7 @@
     padding: 16px 10px;
   }
 
-  .eng-options .btn {
+  .eng-options a {
     flex: 1;
     padding-inline: 8px;
   }
@@ -347,5 +408,57 @@
   .eng-drawing > svg {
     background: #0c121b;
     forced-color-adjust: none;
+  }
+}
+
+.eng-drawing p {
+  min-height: 3.7em;
+}
+.eng-drawing .drag-hub {
+  cursor: ew-resize;
+  outline: none;
+}
+.drag-hub .hub-mark {
+  fill: #222c36;
+  stroke: var(--lit);
+  stroke-width: 1;
+}
+.drag-hub:is(:focus-visible, :hover, :active) .hub-mark {
+  stroke: white;
+  stroke-width: 1.8;
+  fill: var(--accent-ink);
+}
+/* Browser gesture arbitration uses the SVG viewport, not a nested <g>. */
+.eng-drawing > svg {
+  overflow: visible;
+  touch-action: pan-y pinch-zoom;
+}
+.eng-stages button,
+.eng-steps button {
+  position: relative;
+}
+.eng-stages button:active svg {
+  stroke-width: 3;
+}
+.eng-stages button[aria-pressed='true'] span {
+  font-weight: 900;
+}
+.eng-steps button[aria-pressed='true'] {
+  box-shadow: inset 0 -4px white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eng-stages svg {
+    transition: transform 0.24s var(--ease);
+  }
+  .eng-stages [aria-pressed='true'] svg {
+    transform: translateX(4px);
+  }
+}
+@media (max-width: 400px) {
+  .eng-stages button {
+    gap: 6px;
+  }
+  .eng-stages span {
+    font-stretch: 65%;
   }
 }

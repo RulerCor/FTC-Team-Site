@@ -1,5 +1,6 @@
+import { returnUrl } from './readingPosition';
 import { LogoContext } from './logo';
-import { useContext, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -108,7 +109,17 @@ function registration(event: Entry, today: string) {
   return event.open ? '报名开放' : '未开放报名';
 }
 
-function Agenda({ events, today, calendar = false }: { events: Entry[]; today: string; calendar?: boolean }) {
+function calendarQuery(month: string, day: string) {
+  return '?month=' + month + (day ? '&day=' + day : '');
+}
+function calendarChoice() {
+  const params = new URLSearchParams(location.search);
+  const raw = params.get('month') ?? '';
+  const month = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(raw) ? raw : '';
+  const day = isoDate(params.get('day') ?? '');
+  return { month, day: month && day.startsWith(month) ? day : '' };
+}
+function Agenda({ events, today, query = '' }: { events: Entry[]; today: string; query?: string }) {
   return (
     <ul className="out-list">
       {events.map((event) => {
@@ -116,11 +127,7 @@ function Agenda({ events, today, calendar = false }: { events: Entry[]; today: s
         const status = registration(event, today);
         return (
           <li key={event.id}>
-            <a
-              className="out-event"
-              href={eventPath(event)}
-              id={calendar ? 'out-event-' + event.id : undefined}
-            >
+            <a className="out-event" href={eventPath(event) + query}>
               <span>
                 {date && <EventDate event={event} />}
                 {date && event.category && ' · '}
@@ -142,12 +149,30 @@ function Agenda({ events, today, calendar = false }: { events: Entry[]; today: s
 
 function Calendar({ events, today }: { events: Entry[]; today: string }) {
   const current = today.slice(0, 7);
-  const [month, setMonth] = useState(current);
+  const [choice, select] = useState(calendarChoice);
+  const month = choice.month || current;
+  const plan = useRef<HTMLDivElement>(null);
+  const jump = useRef(false);
+  function choose(nextMonth: string, nextDay = '') {
+    jump.current = !!nextDay;
+    select({ month: nextMonth, day: nextDay });
+    history.replaceState(history.state, '', '/events' + calendarQuery(nextMonth, nextDay));
+  }
+  useLayoutEffect(() => {
+    if (!jump.current) return;
+    jump.current = false;
+    if (matchMedia('(max-width:760px)').matches) plan.current?.scrollIntoView({ block: 'nearest' });
+  }, [choice]);
   const dated = events.filter((event) => dateOf(event));
   const pending = events.filter((event) => !dateOf(event));
   const scheduled = dated.filter(
     (event) => dateOf(event).slice(0, 7) <= month && endOf(event).slice(0, 7) >= month,
   );
+  const daily = choice.day
+    ? scheduled.filter((item) => dateOf(item) <= choice.day && endOf(item) >= choice.day)
+    : [];
+  const day = daily.length ? choice.day : '';
+  const query = calendarQuery(month, day);
   const months = [
     ...new Set([
       current,
@@ -159,7 +184,7 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
   const first = (new Date(year, m - 1, 1).getDay() + 6) % 7;
   const count = new Date(year, m, 0).getDate();
   function step(delta: number) {
-    setMonth(dayFormat.format(new Date(Date.UTC(year, m - 1 + delta, 1))).slice(0, 7));
+    choose(dayFormat.format(new Date(Date.UTC(year, m - 1 + delta, 1))).slice(0, 7));
   }
   const others = dated.filter((event) => !scheduled.includes(event));
   const future = others.filter((event) => endOf(event) >= today);
@@ -176,12 +201,17 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
         <div className="out-calendar">
           <div className="out-month">
             <div className="out-controls">
-              <button onClick={() => step(-1)} type="button" aria-label="上个月">
+              <button
+                disabled={month === '1000-01'}
+                onClick={() => step(-1)}
+                type="button"
+                aria-label="上个月"
+              >
                 <ChevronLeft aria-hidden />
               </button>
               <select
                 value={month}
-                onChange={(e) => setMonth(e.target.value)}
+                onChange={(e) => choose(e.target.value)}
                 aria-label="跳到有活动的月份或本月"
               >
                 {months.map((key) => (
@@ -190,7 +220,12 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
                   </option>
                 ))}
               </select>
-              <button onClick={() => step(1)} type="button" aria-label="下个月">
+              <button
+                disabled={month === '9999-12'}
+                onClick={() => step(1)}
+                type="button"
+                aria-label="下个月"
+              >
                 <ChevronRight aria-hidden />
               </button>
             </div>
@@ -208,14 +243,17 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
                   'aria-current': date === today ? ('date' as const) : undefined,
                 };
                 return matches.length ? (
-                  <a
+                  <button
+                    type="button"
                     {...props}
                     key={date}
-                    href={'#out-event-' + encodeURIComponent(matches[0].id)}
+                    aria-pressed={date === day}
+                    onClick={() => choose(month, day === date ? '' : date)}
+                    aria-controls="month-plan"
                     aria-label={date + ' ' + matches.map((item) => item.title).join('、')}
                   >
                     {i + 1}
-                  </a>
+                  </button>
                 ) : (
                   <span {...props} key={date}>
                     {i + 1}
@@ -225,18 +263,25 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
             </div>
             <div className="out-clock">
               <span>北京时间</span>
-              <button type="button" onClick={() => setMonth(current)}>
+              <button type="button" onClick={() => choose(current)}>
                 回到本月
               </button>
             </div>
           </div>
           <div className="out-plan">
-            <div aria-live="polite">
-              <h3>
-                {year} 年 {m} 月
-              </h3>
+            <div ref={plan} id="month-plan" aria-live="polite">
+              <div className="out-plan-title">
+                <h3>
+                  {year} 年 {m} 月{day && ' ' + Number(day.slice(-2)) + ' 日'}
+                </h3>
+                {day && (
+                  <button type="button" onClick={() => choose(month)}>
+                    显示整月
+                  </button>
+                )}
+              </div>
               {scheduled.length ? (
-                <Agenda events={scheduled} today={today} calendar />
+                <Agenda events={day ? daily : scheduled} today={today} query={query} />
               ) : (
                 <p>这个月还没有公布日程。</p>
               )}
@@ -244,7 +289,7 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
             {!!pending.length && (
               <div>
                 <h3>日期待公布</h3>
-                <Agenda events={pending} today={today} />
+                <Agenda events={pending} today={today} query={query} />
               </div>
             )}
           </div>
@@ -252,12 +297,12 @@ function Calendar({ events, today }: { events: Entry[]; today: string }) {
       </section>
       {!!future.length && (
         <Section title="其他即将举行的活动">
-          <Agenda events={future} today={today} />
+          <Agenda events={future} today={today} query={query} />
         </Section>
       )}
       {!!past.length && (
         <Section title="往期活动">
-          <Agenda events={past} today={today} />
+          <Agenda events={past} today={today} query={query} />
         </Section>
       )}
     </>
@@ -328,6 +373,7 @@ export function Events({ items, slug }: PageProps) {
     </Section>
   );
   const event = events.find((item) => item.id === slug);
+  const { month, day } = calendarChoice();
   if (!event) return <Missing path="/events" label="活动日历" />;
   const related = items.filter((item) => item.related === slug || event.related === item.id);
   const resources = entries(related, 'resource');
@@ -339,7 +385,7 @@ export function Events({ items, slug }: PageProps) {
     <div className="outreach">
       <section className="piece out-ticket">
         <div className="stack">
-          <a className="out-link" href="/events">
+          <a className="out-link" href={returnUrl('/events' + (month ? calendarQuery(month, day) : ''))}>
             <ChevronLeft aria-hidden />
             活动日历
           </a>
@@ -705,12 +751,12 @@ function Concept({ item, team }: { item: Entry; team: string }) {
         <g>
           <path
             d="M121 18Q150 36 179 18L212 28L250 75L216 99L201 82V185H99V82L84 99L50 75L88 28Z"
-            fill="#090b0f"
+            fill="var(--dark)"
           />
           <path
             d="M121 18Q150 65 179 18M56 70L88 92M244 70L212 92"
             fill="none"
-            stroke="#c3f53c"
+            stroke="var(--fire)"
             strokeWidth="5"
           />
           <image href={logo} x="116" y="57" width="68" height="51" />
@@ -722,13 +768,13 @@ function Concept({ item, team }: { item: Entry; team: string }) {
         <g transform="rotate(-10 150 100)">
           {pin ? (
             <>
-              <circle cx="150" cy="100" r="81" fill="#090b0f" stroke="white" strokeWidth="6" />
-              <circle cx="150" cy="100" r="71" fill="none" stroke="#c3f53c" strokeWidth="3" />
+              <circle cx="150" cy="100" r="81" fill="var(--dark)" stroke="white" strokeWidth="6" />
+              <circle cx="150" cy="100" r="71" fill="none" stroke="var(--fire)" strokeWidth="3" />
               <image href={logo} x="95" y="59" width="110" height="82" />
             </>
           ) : (
             <>
-              <path d="M42 54H262L247 146H27Z" fill="#090b0f" stroke="white" strokeWidth="8" />
+              <path d="M42 54H262L247 146H27Z" fill="var(--dark)" stroke="white" strokeWidth="8" />
               <image href={logo} x="52" y="70" width="80" height="60" />
               <text x="138" y="120" fill="white" fontSize="61">
                 {team}
@@ -798,8 +844,8 @@ export function BrandPage(props: PageProps) {
           <h3>{name}</h3>
           <p>建议使用深色背景，保持队标原始比例，四周留白。使用前请联系战队确认授权范围。</p>
           <div className="row out-colors">
-            <span>#090A0C</span>
-            <span>#C3F53C</span>
+            <span>#0B0D11</span>
+            <span>#FF422E</span>
             <span>#FFFFFF</span>
           </div>
           <div className="row">

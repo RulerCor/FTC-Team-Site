@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -91,32 +91,49 @@ export function Links({ links }: { links: Menu[] }) {
 }
 export function Brand({ site }: { site: Site }) {
   return (
-    <a className="brand" aria-label={workspace ? '工作区首页' : '返回首页'} href={web('/')}>
+    <a
+      className="brand"
+      data-long={(site.site?.teamNumber?.length || 0) > 5 || undefined}
+      aria-label={workspace ? '工作区首页' : '返回首页'}
+      href={web('/')}
+    >
       <img src={site.site?.logo?.url || web('/orbit.svg')} alt="" />
-      {site.site?.teamNumber || '0000'}
+      <span>{site.site?.teamNumber || '0000'}</span>
     </a>
   );
 }
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const backdrop = useRef(false);
+  useLayoutEffect(() => {
     const d = ref.current!;
+    const source = document.activeElement;
     d.showModal();
-    return () => d.close();
+    return () => {
+      d.close();
+      if (source instanceof HTMLElement && source.isConnected) source.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
       aria-label={title}
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onPointerDown={(event) => {
+        backdrop.current = event.target === ref.current;
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (backdrop.current && e.target === ref.current) close();
+        backdrop.current = false;
       }}
     >
       <div className="modal stack">
         <div className="split">
           <h2>{title}</h2>
-          <button className="icon" aria-label="关闭" onClick={close}>
+          <button type="button" className="icon" aria-label="关闭" onClick={close}>
             <X />
           </button>
         </div>

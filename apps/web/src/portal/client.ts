@@ -22,6 +22,7 @@ export type Desk = {
   invites: { digest: string; role: string; expiry: number }[];
   audit: { time: number; actor: string; action: string; target: string }[];
 };
+export class UnknownResponse extends Error {}
 export async function request<T>(action: string, data?: unknown): Promise<T> {
   const file = data instanceof File;
   const response = await fetch('/portal/' + action, {
@@ -31,7 +32,9 @@ export async function request<T>(action: string, data?: unknown): Promise<T> {
     cache: 'no-store',
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result) throw new Error(result?.error || '服务无响应，请稍后再试');
+  if (response.status >= 500 || (response.ok && !result))
+    throw new UnknownResponse(result?.error || '服务无响应，请稍后再试');
+  if (!response.ok) throw new Error(result?.error || '请求未被接受，请核对后再试。');
   return result;
 }
 export const reason = (e: unknown) =>

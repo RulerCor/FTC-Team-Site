@@ -11,7 +11,7 @@
   clip-path: none;
 }
 .lib-root :is(a, button, summary):focus-visible {
-  outline: 3px solid #0058ab;
+  outline: 3px solid var(--accent-ink);
   outline-offset: 3px;
 }
 .lib-root .lib-actions {
@@ -88,30 +88,32 @@
 }
 .lib-number {
   position: relative;
+  container-type: inline-size;
+  isolation: isolate;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  background: var(--dark);
+  justify-content: center;
+  aspect-ratio: 1.52;
+  background: #080a0e url('/umbra.webp') 74% 50% / cover;
   color: white;
-  font: italic 800 clamp(4rem, 10vw, 12rem)/0.95 var(--display);
-  padding: 0.42em 0.12em 0.6em;
-  letter-spacing: -0.025em;
-  clip-path: var(--cut);
-  isolation: isolate;
+}
+.lib-number strong {
+  font: 880 30cqw/1 var(--display);
+  font-stretch: 72%;
+  letter-spacing: -0.05em;
+  transform: skew(-7deg);
 }
 .lib-number span {
-  background: var(--dark);
-  padding-inline: 0.16em;
-  font-size: max(0.26em, 1.25rem);
+  font: 800 max(1.25rem, 7cqw)/1 var(--display);
+  color: var(--lit);
   letter-spacing: 0.14em;
-  color: var(--fire);
 }
 .lib-number::before {
   content: '';
   position: absolute;
-  inset: 28% -16%;
+  inset: 22% -20%;
   border: 2px solid var(--fire);
   border-radius: 50%;
   transform: rotate(-27deg);
@@ -288,10 +290,7 @@
   .lib-intro {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lib-number {
-    font-size: clamp(4rem, 20vw, 7rem);
-    padding: 0.28em 0.1em 0.38em;
-  }
+
   .lib-switch button {
     padding: 10px 12px;
   }
@@ -333,4 +332,14 @@
     outline: 2px solid Highlight;
     text-decoration: underline;
   }
+}
+
+.lib-count,
+.res-count {
+  min-height: 60px;
+}
+.result-count {
+  font-size: 1rem;
+  letter-spacing: normal;
+  font-weight: 700;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { reason, request, type Desk } from './client';
 import { roles } from './forms';
-import { Github, Eye, EyeOff } from 'lucide-react';
+import { Github, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { api } from '../api';
 import './signin.css';
 
@@ -175,12 +175,17 @@ export function SignIn({ onLogin }: { onLogin: (desk: Desk) => void }) {
     }
   }
 
-  if (loading) return <p role="status">正在检查登录状态…</p>;
+  if (loading)
+    return (
+      <p className="port-loading" role="status">
+        正在检查登录状态…
+      </p>
+    );
   const nameError = registering && error.startsWith('用户名');
   return (
-    <form className="port-signin" onSubmit={submit}>
+    <form className="port-signin" onSubmit={submit} aria-busy={busy || redirecting}>
       <div className="split">
-        <h2>{registering ? '注册网站账号' : '网站账号登录'}</h2>
+        <h1>{registering ? '注册网站账号' : '网站账号登录'}</h1>
         <button type="button" disabled={busy || redirecting} onClick={() => edit(registering ? null : '')}>
           {registering ? '已有账号，直接登录' : '使用邀请码注册'}
         </button>
@@ -210,7 +215,12 @@ export function SignIn({ onLogin }: { onLogin: (desk: Desk) => void }) {
               />
             </label>
             <p id="invite-state" role={problem ? 'alert' : 'status'}>
-              {problem || (complete ? '正在验证邀请…' : input && '请补全网站邀请链接或 64 位邀请码。')}
+              {problem ||
+                (complete
+                  ? '正在验证邀请…'
+                  : input
+                    ? '请补全网站邀请链接或 64 位邀请码。'
+                    : '向队伍管理员领取一次性邀请，粘贴后自动验证。')}
             </p>
             {problem && (
               <button type="button" onClick={recheck}>
@@ -264,13 +274,17 @@ export function SignIn({ onLogin }: { onLogin: (desk: Desk) => void }) {
       </div>
       {error && !nameError && <p role="alert">{error}</p>}
       <button className="account-primary" disabled={busy || redirecting || (registering && !info)}>
-        {busy ? '正在提交…' : registering ? '创建并登录' : '登录'}
+        {busy ? '正在提交…' : registering ? '创建并登录' : '登录'} <ArrowRight size={20} aria-hidden />
       </button>
       {github && !registering && (
         <div className="account-work">
           <button type="button" disabled={busy || redirecting} onClick={signInWithGitHub}>
             <Github size={20} /> {redirecting ? '正在前往 GitHub…' : '用 GitHub 登录工作区'}
           </button>
+          <details>
+            <summary>第一次使用 GitHub 登录？</summary>
+            <p>先用邀请注册网站账号。登录后，在工作区的「我的身份」绑定 GitHub，即可从这里直接进入工作区。</p>
+          </details>
         </div>
       )}
     </form>

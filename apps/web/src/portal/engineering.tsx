@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Download, Pause, Play, RotateCcw } from 'lucide-react';
+import { MechanismSketch } from './mechanism';
+import { DownloadAction } from './transfers';
+import { useEffect, useState, useRef, type PointerEvent as ReactPointer } from 'react';
+import { ArrowUpRight, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Entry, PageProps } from './model';
 import './engineering.css';
 
@@ -35,11 +37,11 @@ function ArchiveLinks({ items, selected }: { items: Entry[]; selected: Entry }) 
   const path = selected.kind === 'season' ? '/seasons/' : '/tool/';
   if (items.length === 1) return null;
   return (
-    <div className="eng-options row">
+    <div className="eng-options segments">
       {items.map((item) => (
         <a
           key={item.id}
-          className={'btn ' + (item.id === selected.id ? 'ink' : 'outline')}
+
           aria-current={item.id === selected.id ? 'page' : undefined}
           href={path + encodeURIComponent(item.id)}
         >
@@ -176,7 +178,19 @@ function Comparison({
 }) {
   const group = (item: Entry) => (item.category?.trim() || item.title).toLowerCase();
   const groups = new Map(mechanisms.map((item) => [group(item), item.category?.trim() || item.title]));
-  const [choice, setChoice] = useState(initial?.kind === 'mechanism' ? group(initial) : '');
+  const [choice, setChoice] = useState(() => {
+    const id = new URLSearchParams(location.search).get('part');
+    const selected = mechanisms.find((m) => m.id === id);
+    return selected ? group(selected) : initial?.kind === 'mechanism' ? group(initial) : '';
+  });
+  function choose(key: string) {
+    const item = mechanisms.find((m) => group(m) === key);
+    if (!item) return;
+    setChoice(key);
+    const next = new URL(location.href);
+    next.searchParams.set('part', item.id);
+    history.replaceState(history.state, '', next);
+  }
   const active = groups.has(choice) ? choice : [...groups.keys()][0];
   const stage = stages.get(active);
   const parts = robots.map((robot) =>
@@ -193,7 +207,7 @@ function Comparison({
       {groups.size > 0 && (
         <div className="eng-stages" role="group" aria-label="选择对比机构">
           {[...groups].map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={active === key} onClick={() => setChoice(key)}>
+            <button key={key} type="button" aria-pressed={active === key} onClick={() => choose(key)}>
               <StageIcon stage={key} />
               <span>{label}</span>
               {stages.get(key)?.label}
@@ -272,14 +286,17 @@ function Comparison({
         </table>
       </div>
       {active && !recorded && (
-        <div className="eng-question" role="status">
-          <strong>
-            {groups.get(active)}
-            {stage ? ' · ' + stage.label : ''}
-          </strong>
-          <div>
-            <p>该机构的图片、改动理由和测试结果尚未公开。</p>
-            {stage && <p>{stage.question}</p>}
+        <div className="eng-guide">
+          {stage && <MechanismSketch key={active} stage={active} />}
+          <div className="eng-question" role="status">
+            <strong>
+              {groups.get(active)}
+              {stage ? ' · ' + stage.label : ''}
+            </strong>
+            <div>
+              {stage && <p>{stage.question}</p>}
+              <p>该机构的图片、改动理由和测试结果尚未公开。</p>
+            </div>
           </div>
         </div>
       )}
@@ -454,15 +471,99 @@ function downloadDxf({ inner, outer, angle }: Geometry) {
 }
 
 const steps = [
-  ['生成前', '先设定两轮直径和中心距。十字线标出两个轮心。'],
+  ['生成前', '拖动右轮调整中心距，也可以用尺寸参数精确调整。'],
   ['外切线', '上下两条直线分别与两轮相切。四个切点决定皮筋在哪里转弯。'],
-  ['生成后', '沿轮缘闭合路径，向外增加皮筋厚度。虚线标出皮筋中心线。'],
+  ['生成后', '拖动右轮可调整中心距。红色为皮筋轮廓，虚线为中心线。'],
 ];
 
-function Drawing({ shape, step }: { shape: Geometry; step: number }) {
+// The viewBox is centered between both shafts. One drawing unit of
+// horizontal travel on the right therefore changes the spacing by two.
+function Shaft({ value, change }: { value: number; change: (n: number) => void }) {
+  const drag = useRef<{ id: number; x: number; before: number; ratio: number } | null>(null);
+  const clamp = (n: number) => Math.max(100, Math.min(240, Math.round(n)));
+  const handle = useRef<SVGGElement>(null);
+  const latest = useRef(change);
+  latest.current = change;
+  useEffect(() => {
+    function cancel() {
+      const session = drag.current;
+      if (!session) return;
+      drag.current = null;
+      if (handle.current?.hasPointerCapture(session.id)) handle.current.releasePointerCapture(session.id);
+      latest.current(session.before);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') cancel();
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    window.addEventListener('blur', cancel, { signal });
+    window.addEventListener('keydown', escape, { signal });
+    document.addEventListener('visibilitychange', cancel, { signal });
+    handle.current?.addEventListener('lostpointercapture', cancel, { signal });
+    handle.current?.addEventListener('pointercancel', cancel, { signal });
+    return () => controller.abort();
+  }, []);
+  function update(event: ReactPointer<SVGGElement>) {
+    const session = drag.current;
+    if (!session || session.id !== event.pointerId) return;
+    change(clamp(session.before + (event.clientX - session.x) * session.ratio));
+  }
+  return (
+    <g
+      tabIndex={0}
+      ref={handle}
+      className="drag-hub"
+      role="slider"
+      aria-label="右轮位置"
+      aria-valuenow={value}
+      aria-valuemin={100}
+      aria-valuemax={240}
+      aria-valuetext={value + ' 毫米'}
+      transform={`translate(${value} 0)`}
+      onPointerDown={(e) => {
+        if (drag.current || !e.isPrimary || e.button !== 0) return;
+        const scale = e.currentTarget.getScreenCTM()?.a;
+        if (!scale) return;
+        drag.current = { id: e.pointerId, x: e.clientX, before: value, ratio: 2 / scale };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={update}
+      onPointerUp={(e) => {
+        if (drag.current?.id !== e.pointerId) return;
+        update(e);
+        drag.current = null;
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }}
+      onKeyDown={(e) => {
+        if (drag.current) return;
+        const values: Record<string, number> = {
+          ArrowLeft: value - 1,
+          ArrowDown: value - 1,
+          ArrowRight: value + 1,
+          ArrowUp: value + 1,
+          Home: 100,
+          End: 240,
+          PageUp: value + 10,
+          PageDown: value - 10,
+        };
+        if (!Object.hasOwn(values, e.key)) return;
+        e.preventDefault();
+        change(clamp(values[e.key]));
+      }}
+    >
+      <title>左右拖动，调整中心距</title>
+      <circle r={34} fill="transparent" />
+      <circle r={10} className="hub-mark" />
+      <path d="M-6 0H6M-3 -3 -6 0 -3 3M3 -3 6 0 3 3" stroke="white" strokeWidth={1.4} fill="none" />
+    </g>
+  );
+}
+
+function Drawing({ shape, step, move }: { shape: Geometry; step: number; move: (n: number) => void }) {
   const { a, b, distance, inner, outer, middle } = shape;
   return (
-    <svg viewBox={[-(376 - distance) / 2, -72, 376, 144].join(' ')} aria-hidden="true">
+    <svg viewBox={[-(376 - distance) / 2, -72, 376, 144].join(' ')} role="group" aria-label="皮筋几何预览">
       <path d={'M -70 0 H ' + (distance + 70)} stroke="#c7d3df" strokeDasharray="8 3 2 3" strokeWidth=".6" />
       {[
         [0, a],
@@ -498,6 +599,7 @@ function Drawing({ shape, step }: { shape: Geometry; step: number }) {
           <path d={middle.path} fill="none" stroke="#1a1010" strokeWidth=".55" strokeDasharray="4 3" />
         </>
       )}
+      <Shaft value={distance} change={move} />
     </svg>
   );
 }
@@ -543,7 +645,14 @@ function BandPreview({ intro }: { intro?: string }) {
               {shape.length.toFixed(1)} <b>mm</b>
             </span>
           </div>
-          <Drawing shape={shape} step={step} />
+          <Drawing
+            shape={shape}
+            step={step}
+            move={(distance) => {
+              setPlaying(false);
+              setParams((p) => ({ ...p, distance }));
+            }}
+          />
           <div className="eng-steps" role="group" aria-label="操作演示">
             {steps.map(([title], index) => (
               <button
@@ -592,9 +701,12 @@ function BandPreview({ intro }: { intro?: string }) {
               />
             </label>
           ))}
-          <button className="btn" type="button" onClick={() => downloadDxf(shape)}>
-            下载皮筋轮廓 DXF <Download size={20} />
-          </button>
+          <DownloadAction
+            className="btn"
+            caption="下载皮筋轮廓 DXF"
+            filename="皮筋轮廓 DXF"
+            generate={() => downloadDxf(shape)}
+          />
         </div>
       </div>
     </>

@@ -1,17 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  Layers,
-  Cpu,
-  Cog,
-  Megaphone,
-  Monitor,
-  Folder,
   Search,
   ArrowRight,
   ArrowUpRight,
-  Download,
-  Link2,
-  Check,
   Pin,
   Plus,
   FileText,
@@ -25,15 +16,12 @@ import {
 import type { Entry, PageProps } from './model';
 import { request, type User } from './client';
 import { saveFile, downloadableBlock } from './downloads';
+import { usePublicIndex } from './publicIndex';
+import { SectionIcon } from './sectionIcon';
+import { useCopyReceipt, CopyLink, DownloadAction } from './transfers';
 import './resources.css';
 
 type Resource = Entry & { path?: string; summary?: string };
-const icons: Record<string, typeof Folder> = {
-  mechanical: Cog,
-  electrical: Cpu,
-  outreach: Megaphone,
-  it: Monitor,
-};
 const emptySections: NonNullable<PageProps['sections']> = [];
 const initial = { section: '', q: '', category: '', tag: '', sort: '' };
 type Filter = typeof initial;
@@ -42,12 +30,13 @@ function query(filter: Filter) {
   for (const [k, v] of Object.entries(filter)) if (v) p.set(k, v);
   return p.size ? '?' + p : '';
 }
-function useFilters() {
+function useFilters(clear: () => void) {
   const [filter, set] = useState(() => {
     const params = new URLSearchParams(location.search);
     return Object.fromEntries(Object.keys(initial).map((k) => [k, params.get(k) ?? ''])) as Filter;
   });
   function change(patch: Partial<Filter>) {
+    clear();
     const next = { ...filter, ...patch };
     history.replaceState(history.state, '', '/resources' + query(next));
     set(next);
@@ -58,42 +47,20 @@ const extract = (r: Resource) => r.body?.replace(/\r\n/g, '\n').match(downloadab
 const hasFile = (r: Resource) => r.url?.startsWith('/files/') || !!extract(r);
 const unique = (s: string[]) => Array.from(new Set(s.filter(Boolean)));
 const manage = '/manage?kind=resource';
-function Share({ href, title }: { href: string; title: string }) {
-  const [status, set] = useState('');
-  useEffect(() => {
-    if (status) {
-      const t = setTimeout(() => set(''), 2000);
-      return () => clearTimeout(t);
-    }
-  }, [status]);
-  return (
-    <button
-      aria-label={'复制链接 · ' + title}
-      onClick={async () => {
-        const url = new URL(href, location.origin).href;
-        try {
-          await navigator.clipboard.writeText(url);
-          set('已复制');
-        } catch {
-          window.prompt('复制资料链接', url);
-        }
-      }}
-    >
-      <span aria-live="polite">{status}</span>
-      {status ? <Check size={20} /> : <Link2 size={20} />}
-    </button>
-  );
-}
 function ResourceRow({
   r,
   section,
   canEdit,
   params,
+  clipboard,
+  duplicate,
 }: {
   r: Resource;
   section: string;
   canEdit: boolean;
   params: string;
+  duplicate: boolean;
+  clipboard: ReturnType<typeof useCopyReceipt>;
 }) {
   const destination = r.path ? '/work' + r.path : r.kind === 'tool' ? '/tool/' + r.id : '/resources/' + r.id;
   const download = extract(r);
@@ -108,7 +75,9 @@ function ResourceRow({
   return (
     <article className="res-row">
       <a className="res-title" href={destination + (r.kind === 'resource' && !r.path ? params : '')}>
-        <Glyph size={28} aria-hidden />
+        <span className="res-glyph">
+          <Glyph size={25} aria-hidden />
+        </span>
         <div>
           <div className="res-meta">
             {r.pinned && (
@@ -128,17 +97,16 @@ function ResourceRow({
             <Pencil size={19} />
           </a>
         )}
-        <Share href={destination} title={r.title} />
+        <CopyLink
+          clipboard={clipboard}
+          id={r.id}
+          href={destination}
+          title={duplicate ? r.title + ' · ' + r.id : r.title}
+        />
         {r.url?.startsWith('/files/') ? (
-          <a download href={r.url} aria-label={'下载 · ' + r.title}>
-            <Download size={19} />
-            下载
-          </a>
+          <DownloadAction filename={r.title} href={r.url} />
         ) : download ? (
-          <button onClick={() => saveFile(download[1], download[2])} aria-label={'下载 · ' + download[1]}>
-            <Download size={19} />
-            下载
-          </button>
+          <DownloadAction filename={download[1]} generate={() => saveFile(download[1], download[2])} />
         ) : r.url?.startsWith('https://') && r.kind !== 'tool' ? (
           <a href={r.url} target="_blank" rel="noopener noreferrer" aria-label={'打开原站 · ' + r.title}>
             原站
@@ -163,11 +131,18 @@ export function ResourceShelf({
   sections = emptySections,
   workspace,
 }: PageProps & { workspace?: boolean }) {
-  const { filter, change } = useFilters();
+  const clipboard = useCopyReceipt();
+  const { filter, change } = useFilters(clipboard.clear);
   const { section, category, q, tag, sort } = filter;
   const [role, setRole] = useState('');
-  const [extra, setExtra] = useState<Resource[]>([]);
-  const [failed, fail] = useState(false);
+  const { rows, pending, failed } = usePublicIndex(!!workspace);
+  const extra = rows
+    .filter((r) => r.kind === 'resource')
+    .map((r) => ({
+      ...r,
+      id: 'work:' + r.path,
+      section: sections.find((s) => s.name === r.category || r.tags?.includes(s.name))?.id,
+    }));
   useEffect(() => {
     let active = true;
     request<{ user: User | null }>('session')
@@ -175,28 +150,14 @@ export function ResourceShelf({
         if (active) setRole(user?.role ?? '');
       })
       .catch(() => {});
-    if (workspace)
-      fetch('/api/v1/public-index', { credentials: 'omit' })
-        .then((r) => r.json())
-        .then(({ items }) => {
-          if (active)
-            setExtra(
-              items
-                .filter((r: Resource) => r.kind === 'resource' && r.path)
-                .map((r: Resource) => ({
-                  ...r,
-                  id: 'work:' + r.path,
-                  section: sections.find((s) => s.name === r.category || r.tags?.includes(s.name))?.id,
-                })),
-            );
-        })
-        .catch(() => {
-          if (active) fail(true);
-        });
     return () => {
       active = false;
     };
-  }, [workspace, sections]);
+  }, []);
+  const resetAndFocus = () => {
+    change(initial);
+    document.querySelector<HTMLInputElement>('.res-query input')?.focus({ preventScroll: true });
+  };
   const canEdit = role === 'admin' || role === 'editor';
   const resources: Resource[] = [
     ...items.filter((i) => i.kind === 'resource'),
@@ -242,19 +203,20 @@ export function ResourceShelf({
             ? (b.date ?? '').localeCompare(a.date ?? '')
             : 0),
     );
+  const titleCounts = new Map<string, number>();
+  for (const item of results) titleCounts.set(item.title, (titleCounts.get(item.title) ?? 0) + 1);
   return (
     <div className="res-library">
       <aside>
         <div role="group" aria-label="资料分区" className="res-bins">
           {bins.map(({ id, name }) => {
-            const Icon = id ? (icons[id] ?? Folder) : Layers;
             return (
               <button
                 key={id}
                 aria-pressed={section === id}
                 onClick={() => change({ section: id, category: '', tag: '' })}
               >
-                <Icon size={21} />
+                <SectionIcon id={id} size={22} />
                 <span>{name}</span>
                 <b>{id ? resources.filter((r) => sectionOf(r) === id).length : resources.length}</b>
               </button>
@@ -286,7 +248,7 @@ export function ResourceShelf({
           </a>
         </div>
       </aside>
-      <div className="res-main">
+      <div className="res-main" aria-busy={pending}>
         <div className="res-find" role="search">
           <label className="res-query">
             <Search size={22} />
@@ -294,6 +256,7 @@ export function ResourceShelf({
               type="search"
               aria-label="搜索资料"
               placeholder="搜索资料、代码、关键词"
+              maxLength={120}
               value={q}
               onChange={(e) => change({ q: e.target.value })}
             />
@@ -316,10 +279,17 @@ export function ResourceShelf({
           </select>
         </div>
         <div className="res-count">
-          <strong role="status">{results.length} 条资料</strong>
-          {(q || category || tag || section || sort) && (
-            <button onClick={() => change(initial)}>清除筛选</button>
-          )}
+          <h2 className="result-count">
+            <span role="status">{results.length} 条资料</span>
+          </h2>
+          <CopyLink
+            clipboard={clipboard}
+            id="$filters"
+            title="当前资料列表"
+            href={'/resources' + query(filter)}
+            caption="分享列表"
+          />
+          {(q || category || tag || section || sort) && <button onClick={resetAndFocus}>清除筛选</button>}
           <select value={sort} aria-label="排列方式" onChange={(e) => change({ sort: e.target.value })}>
             <option value="">默认排序</option>
             <option value="date">日期优先</option>
@@ -327,10 +297,10 @@ export function ResourceShelf({
           </select>
         </div>
         {failed && <p role="alert">工作区资料暂时未载入，请稍后刷新。</p>}
-        {!results.length && (
+        {!pending && !results.length && (
           <div className="res-empty">
             <h3>{!group.length ? '这个分区还没有资料' : '没有匹配的资料'}</h3>
-            <button className="btn ink" onClick={() => change(initial)}>
+            <button className="btn ink" onClick={resetAndFocus}>
               查看全部资料
             </button>
           </div>
@@ -339,9 +309,11 @@ export function ResourceShelf({
           <ResourceRow
             key={r.id}
             r={r}
+            duplicate={titleCounts.get(r.title)! > 1}
             section={byId.get(r.section ?? '') ?? '通用资料'}
             canEdit={canEdit}
             params={query(filter)}
+            clipboard={clipboard}
           />
         ))}
         <div className="row res-foot">

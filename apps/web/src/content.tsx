@@ -1,13 +1,5 @@
-import { OrbitMotion } from './orbitMotion';
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUpRight,
-  Download,
-  MapPin,
-  ChevronRight,
-  LockKeyhole,
-} from 'lucide-react';
+import { Hero } from './hero';
+import { ArrowRight, ArrowUpRight, Download, LockKeyhole } from 'lucide-react';
 import {
   date,
   labels,
@@ -23,70 +15,6 @@ import {
   type Page,
 } from './api';
 import { Notice, Target, Pager, SearchBox } from './shell';
-export function Hero({ block: b, site, city = '' }: { block: Block; site: Site; city?: string }) {
-  const cosmic = b.heading?.trim().toLowerCase() === 'ftc robotics';
-  return (
-    <section className={b.image ? 'hero photo-cover' : 'hero machine-cover'}>
-      <img
-        fetchPriority="high"
-        className="universe"
-        style={
-          b.image?.focus
-            ? { objectPosition: `${b.image.focus.x * 100}% ${b.image.focus.y * 100}%` }
-            : undefined
-        }
-        src={b.image?.url || web('/eclipse.webp')}
-        srcSet={
-          b.image ? undefined : web('/eclipse-small.webp') + ' 860w, ' + web('/eclipse.webp') + ' 1840w'
-        }
-        sizes={b.image ? undefined : '(max-width:700px) 100vw, 60vw'}
-        alt={b.image?.alt || ''}
-      />
-      <div className="shade" />
-      <div className="wrap cockpit">
-        <div className="intro">
-          <div className="call">
-            <i />
-            FTC TEAM {site.site?.teamNumber || '0000'}
-          </div>
-          <h1 className={cosmic ? 'cosmic' : ''}>
-            {cosmic ? (
-              <>
-                <span className="wordmark">FTC</span> Robotics
-              </>
-            ) : (
-              b.heading
-            )}
-          </h1>
-          <p>{b.body}</p>
-          <div className="row actions">
-            {b.buttons?.map((l, i) => (
-              <Target key={i} link={l} className={'btn ' + (i ? 'glass' : 'signal')}>
-                {l.label}
-                {i ? <ChevronRight size={20} /> : <ArrowUpRight size={22} />}
-              </Target>
-            ))}
-          </div>
-        </div>
-        <div className="flight">
-          <a href="#feed" aria-label="浏览下方内容">
-            <ArrowDown size={19} />
-            向下探索
-          </a>
-          <span className="rule" />
-          {!b.image && <OrbitMotion />}
-          {city && (
-            <span className="location">
-              <MapPin size={17} />
-              {city}
-            </span>
-          )}
-        </div>
-      </div>
-      {b.image?.credit && <span className="credit">{b.image.credit}</span>}
-    </section>
-  );
-}
 function Picture({ m }: { m: Media }) {
   return (
     <figure>

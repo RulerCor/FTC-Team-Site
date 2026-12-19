@@ -1,5 +1,7 @@
+import { useDecision } from '../decision';
 import { useEffect, useState, type FormEvent } from 'react';
-import { request, reason, type Desk, type Letter, type Row } from './client';
+import { ArrowUpRight, Check, LogOut, Plus, RefreshCw, X } from 'lucide-react';
+import { request, reason, UnknownResponse, type Desk, type Letter, type Row } from './client';
 import { forms, roles, states } from './forms';
 import { kinds, pages } from './schema';
 import type { Entry } from './model';
@@ -262,6 +264,7 @@ function newRow(kind: string, section?: string): Row {
   return { id, revision: 0, visible: 0, author: '', data: { id, kind, title: '', section } };
 }
 function ContentPanel({ desk, save }: Panel) {
+  const ask = useDecision();
   const query = new URLSearchParams(location.search);
   const direct = query.get('kind') === 'resource';
   const editId = direct ? query.get('edit') : null;
@@ -324,23 +327,26 @@ function ContentPanel({ desk, save }: Panel) {
             className="btn"
             onClick={() => set(newRow(kind, resource && filter && filter !== '*' ? filter : undefined))}
           >
-            ＋ 新建{kinds[kind][0]}
+            <Plus size={19} aria-hidden />
+            新建{kinds[kind][0]}
           </button>
         </div>
       )}
       {resource && !visibleRows.length && <p>{q ? '没有匹配的资料。' : '这个分区还没有资料。'}</p>}
       {visibleRows.map((r) => (
-        <div className="port-letter" key={r.id}>
-          {resource && (
-            <div>
-              {r.data.pinned && <strong className="section-pin">置顶</strong>}
-              {sectionName(desk.sections, r.data.section)}
-            </div>
-          )}
-          <strong>{r.data.title}</strong>
-          <p>
-            {r.visible ? '已公开' : '已撤下'} · {r.author} · 第 {r.revision} 版
-          </p>
+        <div className="port-letter desk-record" key={r.id}>
+          <div>
+            {resource && (
+              <div>
+                {r.data.pinned && <strong className="section-pin">置顶</strong>}
+                {sectionName(desk.sections, r.data.section)}
+              </div>
+            )}
+            <strong>{r.data.title}</strong>
+            <p>
+              {r.visible ? '已公开' : '已撤下'} · {r.author} · 第 {r.revision} 版
+            </p>
+          </div>
           <div className="row">
             <button className="btn ink" onClick={() => set(r)}>
               编辑
@@ -353,9 +359,17 @@ function ContentPanel({ desk, save }: Panel) {
                 </a>
                 {!single && (
                   <button
-                    onClick={() =>
-                      confirm('撤下「' + r.data.title + '」？可以重新编辑发布。') &&
-                      save('hide', { id: r.id, revision: r.revision })
+                    onClick={async () =>
+                      (await ask({
+                        title: '撤下这条内容？',
+                        description: (
+                          <p>
+                            访客将无法再打开 <strong>{r.data.title}</strong>。之后可以重新发布。
+                          </p>
+                        ),
+                        action: '确认撤下',
+                        danger: true,
+                      })) && save('hide', { id: r.id, revision: r.revision })
                     }
                   >
                     撤下
@@ -370,6 +384,7 @@ function ContentPanel({ desk, save }: Panel) {
   );
 }
 function Review({ letter: l, save, desk }: Panel & { letter: Letter }) {
+  const ask = useDecision();
   const d = l.data,
     fields = forms[d.kind];
   return (
@@ -421,7 +436,18 @@ function Review({ letter: l, save, desk }: Panel & { letter: Letter }) {
           <button className="btn ink">保存处理结果</button>
           <button
             type="button"
-            onClick={() => confirm('永久删除这条来信和公开答复？') && save('erase', { id: l.id })}
+            onClick={async () =>
+              (await ask({
+                title: '永久删除来信？',
+                description: (
+                  <p>
+                    回执 <strong>{l.id}</strong> 对应的来信及公开答复将一起删除，无法恢复。
+                  </p>
+                ),
+                action: '永久删除',
+                danger: true,
+              })) && save('erase', { id: l.id })
+            }
           >
             永久删除
           </button>
@@ -431,6 +457,7 @@ function Review({ letter: l, save, desk }: Panel & { letter: Letter }) {
   );
 }
 function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
+  const ask = useDecision();
   const [role, set] = useState(desk.workspace ? 'member' : 'editor'),
     [issued, show] = useState<Result>();
   return (
@@ -493,10 +520,24 @@ function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
             aria-label={u.name + '的权限'}
             value={u.role}
             disabled={busy || u.name === desk.user.name}
-            onChange={(e) =>
-              confirm('变更 ' + u.name + ' 的权限并结束其登录？') &&
-              save('role', { id: u.name, role: e.target.value })
-            }
+            onChange={async (event) => {
+              const next = event.target.value;
+              const name = roles[next] ?? '停用';
+              if (
+                await ask({
+                  title: '变更账号权限？',
+                  description: (
+                    <p>
+                      <strong>{u.name}</strong> 将从 {roles[u.role] ?? '停用'} 变为 <strong>{name}</strong>
+                      。此账号的现有登录会话将结束。
+                    </p>
+                  ),
+                  action: '确认变更',
+                  danger: next === 'disabled',
+                })
+              )
+                await save('role', { id: u.name, role: next });
+            }}
           >
             {Object.entries({ ...roles, disabled: '停用' }).map(([k, t]) => (
               <option key={k} value={k}>
@@ -522,6 +563,8 @@ export default function Manage() {
     [failure, warn] = useState(''),
     [busy, load] = useState(false),
     [status, notify] = useState(''),
+    [needsRefresh, mark] = useState(false),
+    [pendingInvite, retain] = useState<string>(),
     [tab, select] = useState(''),
     [filter, find] = useState('');
   useEffect(() => {
@@ -531,22 +574,47 @@ export default function Manage() {
     window.addEventListener('hashchange', openInvitation);
     return () => window.removeEventListener('hashchange', openInvitation);
   }, []);
-  const save: Save = async (action, b, after) => {
+  async function reconcile() {
     if (busy) return;
+    load(true);
+    try {
+      set(await request<Desk>('desk'));
+      mark(false);
+      warn('');
+      retain(undefined);
+      notify('已读取最新记录，请核对结果。');
+    } catch {
+      warn('读取失败。请检查网络和登录状态后再核对。');
+    } finally {
+      load(false);
+    }
+  }
+  const save: Save = async (action, b, after) => {
+    if (busy || (needsRefresh && action !== 'logout')) return;
     load(true);
     warn('');
     notify('');
+    let accepted: Result | undefined;
     try {
-      const r = await request<Result>(action, b);
+      accepted = await request<Result>(action, b);
       if (action === 'logout') {
         location.replace('/');
         return;
       }
-      after?.(r);
+      after?.(accepted);
       set(await request<Desk>('desk'));
       notify(action === 'invite' ? '邀请已生成' : action === 'cancel' ? '邀请已撤销' : '已保存');
     } catch (e) {
-      warn(reason(e));
+      if (accepted || e instanceof TypeError || e instanceof UnknownResponse) {
+        // A missing receipt is not permission to resubmit a mutation. Only re-read the desk.
+        mark(true);
+        retain(accepted?.invite);
+        warn(
+          accepted
+            ? '操作已生效，列表还没更新。请先核对最新记录。'
+            : '没有收到操作结果。请先核对最新记录，避免重复提交。',
+        );
+      } else warn(reason(e));
     } finally {
       load(false);
     }
@@ -568,48 +636,57 @@ export default function Manage() {
             <strong>
               {desk.user.name} · {roles[desk.user.role]}
             </strong>
-            <button onClick={() => save('logout', {})}>退出登录</button>
+            <button disabled={busy} onClick={() => save('logout', {})}>
+              <LogOut size={18} aria-hidden /> 退出登录
+            </button>
           </div>
-          <div className="row">
-            {tabs.map((t) => (
-              <button
-                aria-pressed={active === t}
-                className={'btn ' + (active === t ? 'ink' : 'outline')}
-                key={t}
-                onClick={() => {
-                  select(t);
-                  warn('');
-                  notify('');
-                }}
-              >
-                {t}
-              </button>
-            ))}
-            {desk.workspace && desk.user.role !== 'inbox' && (
-              <>
-                <a className="btn" href="/work/resources?team=1">
-                  队内资料
-                </a>
-                {['admin', 'editor', 'publisher'].includes(desk.user.role) && (
-                  <a className="btn ink" href="/work/studio">
-                    稿件与审核
-                  </a>
-                )}
-                {['admin', 'archivist'].includes(desk.user.role) && (
-                  <a className="btn ink" href="/work/archive">
-                    内部队员档案
-                  </a>
-                )}
-                <a className="btn outline" href="/work/accounts">
-                  {desk.user.role === 'admin' ? '高级账号管理' : '我的身份'}
-                </a>
-              </>
+          <div className="desk-tools">
+            {!!tabs.length && (
+              <div className="desk-sections" role="group" aria-label="管理栏目">
+                {tabs.map((t) => (
+                  <button
+                    aria-pressed={active === t}
+                    className={'btn ' + (active === t ? 'ink' : 'outline')}
+                    key={t}
+                    onClick={() => {
+                      select(t);
+                      if (!needsRefresh) warn('');
+                      notify('');
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
             )}
-            {tabs.includes('内容管理') && (
-              <a className="btn outline" href="/manage?kind=resource">
-                资料管理
-              </a>
-            )}
+            <div className="desk-shortcuts">
+              {desk.workspace && desk.user.role !== 'inbox' && (
+                <>
+                  <a className="btn" href="/work/resources?team=1">
+                    队内资料 <ArrowUpRight size={18} aria-hidden />
+                  </a>
+                  {['admin', 'editor', 'publisher'].includes(desk.user.role) && (
+                    <a className="btn ink" href="/work/studio">
+                      稿件与审核 <ArrowUpRight size={18} aria-hidden />
+                    </a>
+                  )}
+                  {['admin', 'archivist'].includes(desk.user.role) && (
+                    <a className="btn ink" href="/work/archive">
+                      内部队员档案 <ArrowUpRight size={18} aria-hidden />
+                    </a>
+                  )}
+                  <a className="btn outline" href="/work/accounts">
+                    {desk.user.role === 'admin' ? '高级账号管理' : '我的身份'}{' '}
+                    <ArrowUpRight size={18} aria-hidden />
+                  </a>
+                </>
+              )}
+              {tabs.includes('内容管理') && (
+                <a className="btn outline" href="/manage?kind=resource">
+                  资料管理 <ArrowUpRight size={18} aria-hidden />
+                </a>
+              )}
+            </div>
           </div>
           {!active ? null : active === '内容管理' ? (
             <ContentPanel desk={desk} save={save} />
@@ -638,9 +715,31 @@ export default function Manage() {
         <SignIn onLogin={set} />
       )}
       {(busy || failure || status) && (
-        <p className="port-status" role={failure ? 'alert' : 'status'}>
-          {busy ? '正在处理…' : failure || status}
-        </p>
+        <div className="port-status" role={failure ? 'alert' : 'status'}>
+          <div className="split">
+            <span>
+              {!busy && !failure && <Check size={20} aria-hidden />} {busy ? '正在处理…' : failure || status}
+            </span>
+            {needsRefresh ? (
+              <button disabled={busy} onClick={reconcile}>
+                <RefreshCw size={18} aria-hidden /> 核对结果
+              </button>
+            ) : (
+              !busy && (
+                <button
+                  aria-label="关闭操作提示"
+                  onClick={() => {
+                    notify('');
+                    warn('');
+                  }}
+                >
+                  <X size={20} aria-hidden />
+                </button>
+              )
+            )}
+          </div>
+          {pendingInvite && <InviteLink code={pendingInvite} />}
+        </div>
       )}
     </div>
   );

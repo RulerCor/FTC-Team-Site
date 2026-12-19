@@ -303,7 +303,6 @@
 .acct-dialog {
   width: min(94vw, 600px);
   padding: clamp(16px, 3vw, 32px);
-  border-top: 5px solid var(--fire);
   overscroll-behavior: contain;
   max-height: 93dvh;
 }

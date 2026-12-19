@@ -1,15 +1,19 @@
 .res-library {
   display: grid;
-  grid-template-columns: minmax(190px, 21%) minmax(0, 1fr);
-  gap: clamp(28px, 4.5vw, 80px);
+  grid-template-columns: minmax(204px, 21%) minmax(0, 1fr);
   align-items: start;
+  gap: clamp(28px, 4.5vw, 78px);
 }
-.res-library :is(div, label, select, button, a, aside, span) {
+.res-library :where(div, label, button, a, aside, select, span) {
   min-width: 0;
 }
 .res-library aside {
   position: sticky;
-  top: 18px;
+  top: 16px;
+  max-height: calc(100svh - 32px);
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
 }
 .res-bins,
 .res-ops {
@@ -23,27 +27,27 @@
   gap: 14px;
   min-height: 56px;
   padding: 10px 16px;
-  text-align: left;
   font-weight: 700;
+  text-align: left;
   border-bottom: 1px solid var(--line);
+}
+.res-bins b {
+  font: 750 1.14rem var(--display);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .res-bins button:hover,
 .res-ops a:not(.btn):hover {
+  background: #fff;
   color: var(--dark);
-  background: white;
 }
 .res-bins button[aria-pressed='true'] {
   background: var(--dark);
   color: white;
   box-shadow: inset 4px 0 var(--fire);
 }
-.res-bins button[aria-pressed='true'] svg,
-.res-bins button[aria-pressed='true'] b {
-  color: var(--fire);
-}
-.res-bins b {
-  font: 800 1.35rem var(--display);
-  margin-left: auto;
+.res-bins button[aria-pressed='true'] :is(svg, b) {
+  color: var(--lit);
 }
 .res-ops {
   margin-top: 28px;
@@ -53,7 +57,7 @@
 }
 .res-find {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(128px, 19%) minmax(128px, 19%);
+  grid-template-columns: minmax(130px, 1fr) minmax(126px, 19%) minmax(126px, 19%);
   gap: 12px;
 }
 .res-query {
@@ -61,119 +65,185 @@
 }
 .res-query svg {
   position: absolute;
-  top: 15px;
-  left: 15px;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
 }
 .res-query input {
   padding-left: 50px;
 }
 .res-find :is(input, select) {
-  height: 52px;
-  border: 1px solid var(--dark);
+  min-height: 54px;
   width: 100%;
+  border: 1px solid #85888f;
 }
 .res-find select,
 .res-count select {
   cursor: pointer;
 }
 .res-count {
-  min-height: 68px;
+  min-height: 74px;
+  padding-block: 8px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
   flex-wrap: wrap;
-  border-bottom: 2px solid var(--dark);
-  padding-block: 8px;
+}
+.res-count :is(select, button) {
+  font-weight: 600;
+  min-height: 44px;
 }
 .res-count select {
   margin-left: auto;
   background: transparent;
-  border: none;
+  border: 0;
   padding: 6px 0;
-  font-weight: bold;
-  min-height: 44px;
 }
-.res-count button {
-  min-height: 44px;
+.res-count button:not(.copy-link) {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
 .res-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
-  gap: 16px;
+  column-gap: 6px;
   border-bottom: 1px solid var(--line);
-  transition: background 0.14s;
-}
-.res-row:hover {
+  padding: 0 clamp(12px, 1.4vw, 26px);
   background: #fff;
+  transition: box-shadow 0.2s;
+}
+.res-row:first-of-type {
+  border-top: 2px solid var(--dark);
+}
+.res-row:where(:hover, :focus-within) {
+  box-shadow: inset 4px 0 var(--fire);
 }
 .res-title {
+  grid-area: 1/1/2/2;
   display: flex;
   align-items: center;
-  gap: clamp(14px, 1.8vw, 35px);
-  padding: 24px 8px;
-  flex: 1;
+  gap: clamp(12px, 1.5vw, 28px);
+  padding: 22px 0;
 }
 .res-title h3 {
-  font-size: clamp(1.13rem, 1.5vw, 1.5rem);
-  line-height: 1.4;
-  letter-spacing: -0.018em;
+  font-size: clamp(1.18rem, 1.42vw, 1.48rem);
+  line-height: 1.5;
+  letter-spacing: -0.012em;
 }
 .res-title p {
-  margin-top: 6px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  margin-top: 6px;
+}
+.res-glyph {
+  width: 48px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  background: #edf0f3;
+  flex: none;
+  clip-path: polygon(0 0, 74% 0, 100% 23%, 100% 100%, 0 100%);
+}
+.res-glyph svg {
+  stroke-width: 1.85;
+}
+.res-title:hover .res-glyph {
+  background: var(--dark);
+  color: white;
 }
 .res-meta {
-  font-size: 1rem;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
-  margin-bottom: 6px;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  line-height: 1.5;
+  margin-bottom: 5px;
 }
 .res-meta strong {
-  background: var(--fire);
-  padding: 3px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-ink);
 }
 .res-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  display: contents;
 }
-.res-actions :is(a, button),
-.res-foot a {
+.res-actions > :is(a, button),
+.res-foot a,
+.res-count .copy-link {
+  grid-row: 1;
   min-width: 44px;
   min-height: 44px;
-  padding: 6px 9px;
+  padding: 6px 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   font-weight: bold;
 }
-.res-actions :is(a, button):hover,
+.res-actions > :is(a:last-child, .download-action) {
+  min-width: 102px;
+  background: var(--dark);
+  color: white;
+}
+.res-actions .copy-link {
+  width: 98px;
+}
+.res-count .copy-link {
+  width: 120px;
+}
+.res-actions > :is(button, a):hover,
+.res-count .copy-link:hover,
 .res-foot a:hover {
-  color: var(--dark);
   background: var(--fire);
+  color: var(--dark);
+}
+.res-actions button:active,
+.res-actions a:active {
+  box-shadow: inset 0 0 0 3px #ac2f14;
+}
+.manual-copy {
+  grid-area: 2/1/3/-1;
+  order: 4;
+  flex: 1 1 100%;
+  padding: 8px 0 18px;
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+.manual-copy label {
+  flex: 1;
+}
+.manual-copy button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
 }
 .res-empty {
   display: grid;
   justify-items: start;
   gap: 20px;
-  padding-block: 40px;
+  padding: 30px;
+  background: white;
 }
 .res-foot {
   margin-top: 24px;
   gap: 10px;
 }
-@media (max-height: 650px) {
-  .res-library aside {
-    position: static;
+@media (prefers-reduced-motion: no-preference) {
+  .res-bins button[aria-pressed='true'] svg,
+  .copy-link svg.lucide-check {
+    animation: confirm-file 0.21s var(--ease);
+  }
+  @keyframes confirm-file {
+    from {
+      transform: scale(0.68);
+      opacity: 0.4;
+    }
   }
 }
 @media (max-width: 960px) {
@@ -183,75 +253,133 @@
   }
   .res-library aside {
     position: static;
+    max-height: none;
+    overflow: visible;
   }
   .res-bins,
   .res-ops {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px;
   }
   .res-bins button {
     padding: 8px 12px;
-    gap: 9px;
-    min-height: 44px;
-    background: #e6e8eb;
-    border: 0;
+    gap: 10px;
+    min-height: 46px;
+    background: #e4e7eb;
+    border: none;
   }
   .res-bins button[aria-pressed='true'] {
-    box-shadow: inset 0 -3px var(--fire);
+    box-shadow: inset 0 -4px var(--fire);
   }
   .res-ops {
     margin-top: 8px;
   }
   .res-ops a {
-    border: none;
-    padding: 6px 10px;
-    gap: 8px;
+    border: 0;
     min-height: 44px;
+    padding: 6px 12px;
+    gap: 8px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 700px) {
+  .res-bins button {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  .res-bins button svg {
+    display: none;
+  }
+  .res-bins b {
+    font-size: 1rem;
+  }
   .res-find {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  .res-find input,
-  .res-find select {
-    height: 48px;
+  .res-find :is(input, select) {
+    min-height: 48px;
   }
   .res-find select {
     padding-inline: 10px;
   }
-  .res-bins button {
-    padding-inline: 9px;
-  }
-  .res-bins button svg,
-  .res-title > svg {
-    display: none;
-  }
   .res-query {
     grid-column: 1/-1;
   }
-  .res-row {
-    display: block;
-    padding: 17px 0 9px;
+  .res-count {
+    gap: 0 8px;
+    min-height: 60px;
   }
-  .res-title {
+  .res-count .copy-link {
+    width: 100px;
+    padding: 0;
+    gap: 4px;
+  }
+  .res-count select {
     padding: 0;
   }
-  .res-actions {
-    justify-content: flex-end;
+  .res-count > button:not(.copy-link) {
+    order: 3;
   }
-  .res-count {
-    gap: 8px;
+  .res-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 5px;
+    padding: 16px;
   }
-  .res-actions :is(a, button) {
-    padding: 6px;
+  .res-title {
+    grid-area: 1/1/2/-1;
+    align-items: start;
+    padding: 0 0 12px;
+  }
+  .res-meta {
+    gap: 4px;
+    font-size: 1rem;
+    margin-bottom: 4px;
+  }
+  .res-title h3 {
+    font-size: 1.15rem;
+  }
+  .res-glyph {
+    width: 30px;
+    height: 34px;
+  }
+  .res-glyph svg {
+    width: 19px;
+    height: 19px;
+  }
+  .res-actions > :is(button, a) {
+    grid-row: 2;
+  }
+  .res-actions .copy-link {
+    grid-column: 2;
+  }
+  .res-actions > :last-child {
+    grid-column: 3;
+  }
+  .res-actions > a:first-child:not(:last-child) {
+    justify-self: start;
+  }
+  .manual-copy {
+    grid-row: 3;
+    padding: 12px 0 4px;
   }
   .res-foot {
     gap: 2px;
   }
-  .res-foot a {
+}
+@media (max-width: 370px) {
+  .res-count .copy-link svg,
+  .res-glyph {
+    display: none;
+  }
+  .res-count .copy-link {
+    width: 70px;
+  }
+  .res-actions > :is(a, button) {
+    min-width: 44px;
     padding-inline: 4px;
+  }
+  .res-row {
+    padding-inline: 10px;
   }
 }

@@ -1,3 +1,4 @@
+import { useDecision } from './decision';
 import { useEffect, useState } from 'react';
 import { ArrowUp, ArrowDown, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { api, labels, type Page, type Site, type Reference } from './api';
@@ -127,6 +128,7 @@ function Sort<T extends { hidden?: boolean }>({
   change: (next: T[]) => void;
   hide?: boolean;
 }) {
+  const ask = useDecision();
   return (
     <div className="row sort">
       <button className="icon" aria-label="上移" disabled={!i} onClick={() => change(shift(list, i, -1))}>
@@ -161,8 +163,15 @@ function Sort<T extends { hidden?: boolean }>({
       <button
         className="icon"
         aria-label="移除"
-        onClick={() => {
-          if (confirm('从草稿中移除此项？保存前可刷新放弃修改。')) change(list.filter((_, j) => j !== i));
+        onClick={async () => {
+          if (
+            await ask({
+              title: '从草稿中移除第 ' + (i + 1) + ' 项？',
+              description: '移除只影响正在编辑的草稿，保存前可以刷新页面放弃全部未保存改动。',
+              action: '移除',
+            })
+          )
+            change(list.filter((_, j) => j !== i));
         }}
       >
         <Trash2 size={19} />

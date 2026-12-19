@@ -29,13 +29,19 @@ pnpm portal
 - Edit the homepage for the team number, name, logo and background. Choose a season before adding robot versions, then link components to each version. Assign resources and videos to an event to populate its page. Navigation changes affect discoverability. Withdraw a record to remove public access.
 - 在「首页口号与主图」设置队号、队名、队标和背景。添加赛季后选择所属赛季建立机器人版本，再为各版添加同名机构。发布视频或资料时选择对应活动，活动页会自动收录。调整导航仅改变入口，停止公开请使用「撤下」。
 - The portal uses its own invitation accounts and SQLite store in `.data/portal`. Keep uploads and the database private. Only share approved content. Public messages require author consent and manual review. Inbox entries and public answers expire after 90 days. Merchandise is a showcase with inquiries.
-- The red mechanical orbit reacts to clicks, taps and keyboard input. Pause it from the homepage. Reduced motion settings and custom cover images take precedence.
+- Click or tap the red mechanical ring, or focus it and press Enter to accelerate it. Pause and resume from the homepage. An uploaded cover or the system’s reduced motion setting replaces the animation with still artwork.
+- Search the public site by keyword and section. Share a filtered resource list or a day on the calendar by copying its URL. Return from a detail page to the item you opened. Private team material stays in the authenticated workspace.
+- Compare mechanisms within a season. When a published Intake, Transfer or Shooter entry has no engineering records, a labeled diagram explains the principle. Drag the right pulley or use the arrow keys to set the spacing, then download the two closed DXF outlines in millimeters. Press Escape to cancel a drag.
 - Send each new member a private, single-use invitation. They can open it directly or paste it on the registration page. The portal signs them in after registration.
 - Manage resource sections at `/manage?kind=resource`. Admins can rename and reorder sections, pin resources and move a whole section. Editors can assign new and unfiled resources. Public workspace entries appear under matching category or tag names.
-- 默认首页采用红色机械轨道，点击或用键盘激活可加速。底部可暂停动画。系统开启减少动态效果时停用动画，上传自定义封面后优先展示原图。
+- 点击或轻触首页机械环即可加速，也可以聚焦后按 Enter。使用暂停键可随时停住或继续播放。开启系统减动设置时显示静帧，上传自定义封面后优先展示原图。
+- 站内搜索支持关键词与栏目组合筛选。可复制筛选后的资料列表或日历日期链接。打开详情再返回时，页面会定位到原条目。队内资料只在登录后的工作区提供。
+- 赛季页可对比各版机构。已发布的 Intake、Transfer、Shooter 暂无工程记录时，会显示标明用途的原理示意。皮筋工具支持拖动右轮或按方向键调整中心距，按 Esc 可取消本次拖动。导出的 DXF 含内外两条闭合轮廓，单位为毫米。
 - 在「网站管理 → 账号与邀请」选择身份，单独分享一次性链接。收件人可以直接打开或在注册页粘贴链接。验证后刷新可继续，注册成功后自动登录。邀请未使用前请勿公开地址栏内容。
 - 访问 `/manage?kind=resource` 管理门户资料。管理员可增删、排序和重命名分区，置顶、移动单条或整区资料。清空分区后才能删除，包括已撤下的资料。编辑可在发布时选择分区、给未分区的资料归类。资料页支持组合筛选和分享筛选后的地址。工作区公开资料按同名分类或标签显示，访问控制仍由工作区负责。
 - 门户使用独立邀请账号与 SQLite 数据库，数据保存在 `.data/portal`。请保护数据库与附件，仅发布已获授权的资料。留言或问题须经提交者同意、队伍答复并审核后才能公开。来信与答复保留 90 天。周边栏目提供展示与咨询。
+- If an update loses its response, select “核对结果” to read the latest records before trying again. This check sends no new edit or invitation.
+- 若保存后网络中断，先点「核对结果」读取最新记录。核对只读取数据，避免重复发布或重复发出邀请。
 - Run `pnpm test:portal` with Edge or Chrome to check registration, publishing and moderation. Local HTTP binds to loopback. Use HTTPS for public access.
 - 运行 `pnpm test:portal` 测试发布、报名与审核流程。浏览器测试使用 Edge 或 Chrome。本地 HTTP 仅绑定回环地址，公开运行需启用 HTTPS。
 
@@ -92,7 +98,7 @@ The API uses TypeScript, Fastify and Zod. Start with the [OpenAPI contract](docs
 | `pnpm start` | Start the configured persistent service · 启动已配置的持久服务 |
 | `pnpm ops help` | List migration, export and recovery commands · 查看迁移、导出和恢复命令 |
 
-For a persistent site, use the [configuration example](apps/api/.env.example) and supply real values outside version control. Register each provider’s callback as `{API_ORIGIN}/api/v1/auth/{provider}/callback`. A new site requires two administrators using different sign-in providers. Production requires HTTPS, PostgreSQL, GitHub OAuth, an independent OIDC provider and durable storage for the revocation log. File type validation is not a malware scanner; review uploads before approval.
+For a persistent site, use the [configuration example](apps/api/.env.example) and supply real values outside version control. Register each provider’s callback as `{API_ORIGIN}/api/v1/auth/{provider}/callback`. Production requires HTTPS, PostgreSQL and durable storage for the revocation log. A standalone editorial service also requires GitHub OAuth, an independent OIDC provider and two initial administrators with distinct identity providers. Shared portal sign-in supports local invitations with an optional GitHub binding. Review file safety and usage rights before approval.
 
 ## 中文说明
 
@@ -109,7 +115,7 @@ For a persistent site, use the [configuration example](apps/api/.env.example) an
 
 要对比公开和队内资料，可在同一 HTTP 客户端向 `POST /api/v1/auth/demo` 发送 JSON `{"as":"member"}`，带上请求头 `X-Site-Request: 1`，保留返回的 Cookie，再请求 `GET /api/v1/team/resources`。普通开发与生产模式均不提供演示登录。
 
-构建持久站点时，参考[配置样例](apps/api/.env.example)，不要提交真实配置。回调地址为 `{API_ORIGIN}/api/v1/auth/{provider}/callback`。首次启动需预置两位使用不同身份来源的管理员。正式运行需要 HTTPS、PostgreSQL、GitHub OAuth、独立 OIDC 来源和持久化的撤销清单。配置完成后依次运行 `pnpm build`、`pnpm start`。上传格式校验不代替安全扫描，发布附件前请复核内容与许可。
+构建持久站点时，参考[配置样例](apps/api/.env.example)，不要提交真实配置。回调地址为 `{API_ORIGIN}/api/v1/auth/{provider}/callback`。正式运行需要 HTTPS、PostgreSQL 和持久化的撤销清单。独立运行编辑服务时还需要 GitHub OAuth、独立 OIDC 来源和两位使用不同身份来源的初始管理员。与门户共用登录时，可以使用网站邀请账号并按需绑定 GitHub。配置完成后依次运行 `pnpm build`、`pnpm start`。发布附件前请复核文件安全和使用许可。
 
 ### Website hosting / 前端托管
 

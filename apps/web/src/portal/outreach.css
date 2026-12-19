@@ -18,7 +18,7 @@
   clip-path: none;
 }
 .outreach :focus-visible {
-  outline: 3px solid #034aad;
+  outline: 3px solid var(--accent-ink);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px #fff;
 }
@@ -127,13 +127,14 @@
 .out-days > b {
   color: var(--fire);
 }
-.out-days a {
+.out-days button {
   background: var(--fire);
   color: var(--dark);
   font-weight: 800;
   border: 1px solid currentColor;
 }
-.out-days a:hover {
+.out-days button:hover,
+.out-days button[aria-pressed='true'] {
   background: white;
 }
 .out-days [aria-current] {
@@ -172,14 +173,37 @@
   font-size: clamp(1.24rem, 1.55vw, 1.65rem);
   margin-top: 4px;
 }
-.out-event:hover,
-.out-event:target {
+.out-event:hover {
   background: var(--tint);
   color: var(--dark);
 }
-.out-event:target {
-  box-shadow: inset 5px 0 var(--fire);
-  padding-left: 16px;
+.out-plan-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-bottom: 12px;
+}
+.out-plan-title h3 {
+  margin: 0;
+}
+.out-plan-title button {
+  font-weight: 700;
+  min-height: 44px;
+  color: var(--accent-ink);
+  text-underline-offset: 0.28em;
+  text-decoration: underline;
+}
+.out-days button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--fire);
+}
+.out-days button[aria-current='date'] {
+  border-radius: 50%;
+}
+#month-plan {
+  scroll-margin-block: 16px;
 }
 .out-status {
   font-weight: bold;
@@ -368,7 +392,7 @@
   background: white;
 }
 .out-colors span:first-child {
-  background: #090a0c;
+  background: var(--dark);
   color: white;
 }
 .out-colors span:nth-child(2) {
@@ -382,7 +406,7 @@
 .out-merch .out-art,
 .out-concept {
   display: block;
-  background: #e2e3df;
+  background: #e1e4e8;
   width: 100%;
   aspect-ratio: 1.5;
   margin: 0 0 18px;
@@ -394,7 +418,7 @@
   display: grid;
   gap: 24px;
   background: white;
-  border-top: 6px solid var(--fire);
+
   padding: var(--out-pad);
 }
 .out-proposal h3 {

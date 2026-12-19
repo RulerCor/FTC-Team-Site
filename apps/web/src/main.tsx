@@ -1,3 +1,4 @@
+import { DecisionLayer } from './decision';
 import { lazy, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { path, query, labels, useApi, web, workspace, type Site, type Account, type Content } from './api';
@@ -5,6 +6,7 @@ import { Header, Brand, Links, Notice, AccountPanel } from './shell';
 import { Collection, Article } from './content';
 import '@fontsource/barlow-condensed/latin-800.css';
 import './theme.css';
+import './frame.css';
 const Studio = lazy(() => import('./studio'));
 function LoginResult({ user }: { user?: Account }) {
   const failure = query.get('error');
@@ -79,7 +81,7 @@ function App() {
       <Header site={data} user={user.value} home={path === '/' && c?.blocks?.[0]?.type === 'hero'} />
       <main>
         {account ? (
-          <div className="wrap paper">
+          <div className="wrap paper workspace-pane">
             <Suspense fallback={<Notice />}>
               {work && user.value && canOpen(user.value, data) ? (
                 <Studio site={data} user={user.value} />
@@ -124,4 +126,8 @@ function App() {
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload();
 });
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <DecisionLayer>
+    <App />
+  </DecisionLayer>,
+);

@@ -1,185 +1,205 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
+import { advance, bearing, boost, foreshortening, tilt, type Drive } from './drive';
+import { web } from './api';
 
-// The rotor tilts 34 degrees from the image plane. Keep its etched tracks
-// concentric with the steel rim while the light moves independently.
-function rotor(ctx: CanvasRenderingContext2D, t: number, power: number) {
+type Brush = CanvasRenderingContext2D;
+const turn = Math.PI * 2;
+const dust = Array.from({ length: 106 }, (_, i) => ({
+  radius: 160 + ((i * 137.52) % 345),
+  phase: i * 2.4,
+  height: Math.sin(i * 22.1) * ((i * 73) % 29),
+  speed: 0.16 + 0.83 * (1 - ((i * 137.52) % 345) / 345),
+}));
+
+function tracks(ctx: Brush, { angle, energy }: Drive, impulse: number) {
   ctx.save();
   ctx.translate(500, 500);
-  ctx.rotate(0.506);
-  ctx.scale(0.83, 1);
-  const arc = (r: number, start: number, length: number, width: number, color: string) => {
+  ctx.rotate(tilt);
+  ctx.scale(foreshortening, 1);
+  function arc(r: number, start: number, length: number, width: number, color: string) {
     ctx.beginPath();
     ctx.arc(0, 0, r, start, start + length);
     ctx.lineWidth = width;
     ctx.strokeStyle = color;
     ctx.stroke();
-  };
-  const turn = 2 * Math.PI;
-  ctx.globalAlpha = 0.7;
-  arc(405, 0, turn, 1, '#c0d3e173');
-  ctx.setLineDash([1.35, 8]);
-  arc(413, 0, turn, 8, '#ccd6ebaa');
+  }
+  // Both moving tracks sit beyond the retaining jaws.
+  arc(444, 0, turn, 1, '#e5ebfc62');
+  ctx.setLineDash([1, 11]);
+  arc(453, 0, turn, 9, '#fff8');
   ctx.setLineDash([]);
-  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 3; i++) {
-    const base = (i * turn) / 3;
-    const lead = base + t * 0.19;
-    const reverse = base - t * 0.37;
-    arc(421, lead, 0.45, 3, '#ff381f');
-    arc(421, lead + 0.49, 0.044, 3, '#fff2da');
-    arc(396, reverse, 0.67, 1.5, '#ff5a2f');
-    for (let j = 1; j <= 12; j++) {
-      ctx.globalAlpha = j / 13;
-      arc(404, reverse - 0.028 * j, 0.0285, 2.4 + power * 4, '#ff5326');
+    const start = (i * turn) / 3;
+    const front = start + angle;
+    const rear = start - 1.61 * angle;
+    arc(444, front, 0.51, 2.8, '#ff3d23');
+    arc(444, front + 0.48, 0.038, 3.7, '#ffecd7');
+    arc(465, rear, 0.26, 2, '#ff6248');
+    arc(465, rear + 0.29, 0.052, 6, '#ff4129');
+    for (let j = 0; j < 11; j++) {
+      ctx.globalAlpha = (11 - j) / 12;
+      arc(451, front + 0.52 - j * 0.017, 0.018, 4 + 3 * energy, '#ff462c');
     }
-    ctx.globalAlpha = 0.82;
-    arc(404, reverse - 0.37, 0.035, 3, '#fff6cb');
-    arc(430, lead + 0.58, 0.075, 8, '#fa3012');
+    ctx.globalAlpha = 1;
+  }
+  if (energy > 0.012) {
+    // Two opposite glints keep the pulse legible even if the contact was on the cropped side.
+    const tip = impulse + angle;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const start of [tip, tip + Math.PI]) {
+      for (let j = 0; j < 12; j++) {
+        ctx.globalAlpha = energy * (1 - j / 12);
+        arc(447, start - 0.067 * (1 + j), 0.068, 6, '#ff512d');
+      }
+      ctx.globalAlpha = Math.min(1, energy * 1.7);
+      arc(447, start - 0.09, 0.102, 5, '#fffbe1');
+      arc(466, start - 0.32, 0.44, 2.8, '#ffb096');
+      const x = Math.cos(start) * 446,
+        y = Math.sin(start) * 446;
+      const flare = ctx.createRadialGradient(x, y, 0, x, y, 64);
+      flare.addColorStop(0, '#fff3c0');
+      flare.addColorStop(0.14, '#ff6739ab');
+      flare.addColorStop(1, '#ff202000');
+      ctx.fillStyle = flare;
+      ctx.fillRect(x - 64, y - 64, 128, 128);
+    }
   }
   ctx.restore();
-}
-function plasma(ctx: CanvasRenderingContext2D, t: number, power: number) {
+  // The event horizon remains circular while the metal tracks above it are foreshortened.
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const stream = ctx.createLinearGradient(-500, 0, 500, 0);
-  stream.addColorStop(0, '#ff290000');
-  stream.addColorStop(0.4, '#ff5b1a');
-  stream.addColorStop(0.55, '#ffcca5');
-  stream.addColorStop(0.85, '#ff3518');
-  stream.addColorStop(1, '#ff290000');
-  ctx.strokeStyle = stream;
-  for (let i = 0; i < 14; i++) {
-    const phase = i * 2.399 + t * ((i % 3) + 1) * 0.55;
-    const v = 44 + Math.sin(phase) * 9;
-    ctx.globalAlpha = (0.15 + power * 0.4) * (0.5 + 0.5 * Math.cos(phase));
-    ctx.lineWidth = i % 4 === 0 ? 6 : 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-470, v - 42);
-    ctx.quadraticCurveTo(0, v + 47, 470, v - 53);
-    ctx.stroke();
+  ctx.translate(500, 500);
+  for (let j = 0; j < 8; j++) {
+    const start = angle * (1.9 + (j % 4) * 0.6) + j * 2.4;
+    ctx.globalAlpha = (0.21 + energy * 0.42) * (0.72 + 0.28 * Math.sin(start));
+    arc(155 + ((j * 13) % 30), start, 0.35 + (j % 3) * 0.21, j % 2 ? 1.1 : 2.5, '#ff762f');
   }
-  const hot = ctx.createRadialGradient(-110, 44, 0, -110, 44, 124);
-  hot.addColorStop(0, '#ffdfae');
-  hot.addColorStop(0.22, '#ff5a18a6');
-  hot.addColorStop(1, '#ff330000');
-  ctx.globalAlpha = 0.45 + Math.sin(t * 2) * 0.18 + power * 0.35;
-  ctx.fillStyle = hot;
-  ctx.fillRect(-235, -90, 250, 270);
+  const bright = angle * 2.3;
+  const x = Math.cos(bright) * 158,
+    y = Math.sin(bright) * 158;
+  const reflection = ctx.createRadialGradient(x, y, 0, x, y, 68);
+  reflection.addColorStop(0, '#ffefbd');
+  reflection.addColorStop(0.17, '#ff8d54ac');
+  reflection.addColorStop(1, '#ff210000');
+  ctx.globalAlpha = 0.44 + energy * 0.55;
+  ctx.fillStyle = reflection;
+  ctx.fillRect(x - 68, y - 68, 136, 136);
   ctx.restore();
 }
 
-// Project dust moving around a tilted orbit. The near side crosses the core.
+function stream(ctx: Brush, { angle, energy }: Drive, fine: boolean) {
+  ctx.save();
+  ctx.translate(500, 500);
+  ctx.rotate(-0.4);
+  ctx.globalCompositeOperation = 'lighter';
+  const glint = ctx.createRadialGradient(-130, 47, 0, -130, 47, 116);
+  glint.addColorStop(0, '#ffdeb1');
+  glint.addColorStop(0.17, '#ff7138b0');
+  glint.addColorStop(1, '#ff200000');
+  ctx.globalAlpha = 0.46 + 0.16 * Math.sin(angle * 7) + 0.37 * energy;
+  ctx.fillStyle = glint;
+  ctx.fillRect(-246, -70, 233, 234);
+  const tail = ctx.createLinearGradient(-519, 0, 519, 0);
+  tail.addColorStop(0, '#f42b1200');
+  tail.addColorStop(0.39, '#ff4d23');
+  tail.addColorStop(0.56, '#ffce99');
+  tail.addColorStop(0.81, '#ff421d');
+  tail.addColorStop(1, '#f42b1200');
+  ctx.strokeStyle = tail;
+  for (let j = 0; j < 8; j++) {
+    const a = angle * ((j % 4) + 2) + j * 1.6;
+    const y = Math.cos(a) * 7;
+    ctx.globalAlpha = (0.14 + energy * 0.35) * (0.6 + 0.4 * Math.sin(a));
+    ctx.beginPath();
+    ctx.lineWidth = j % 3 ? 1.4 : 4;
+    ctx.moveTo(-520, y - 4);
+    ctx.quadraticCurveTo(0, 99 + y, 520, y - 15);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#ffb589';
+  for (let j = 0; j < dust.length; j += fine ? 1 : 3) {
+    const p = dust[j],
+      phase = p.phase + angle * p.speed * 2.4;
+    const depth = Math.sin(phase),
+      x = p.radius * Math.cos(phase),
+      y = -0.112 * p.radius * depth + p.height;
+    if (depth > 0 && Math.hypot(x, y) < 154) continue;
+    ctx.globalAlpha = (0.43 + 0.16 * Math.cos(angle * 3 + p.phase) + energy * 0.41) * (depth > 0 ? 0.47 : 1);
+    ctx.lineWidth = 0.7 + p.speed;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + depth * (5 + energy * 42), y + Math.cos(phase) * (1 + energy * 5));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
-  const hero = canvas.closest<HTMLElement>('.machine-cover');
+  const view = canvas.closest<HTMLElement>('.drive');
+  const rotor = canvas.parentElement;
   const ctx = canvas.getContext('2d');
-  if (!hero || !ctx) return;
-  const art = hero.querySelector<HTMLImageElement>('.universe')!;
-  const dust = Array.from({ length: 148 }, (_, i) => ({
-    r: 150 + ((i * 131.5) % 380),
-    phase: i * 2.4,
-    offset: Math.sin(i * 24.4) * ((i * 73) % 31),
-    speed: 0.24 + 0.68 * (1 - ((i * 131.5) % 380) / 380),
-  }));
-  let frame = 0,
+  if (!ctx || !view || !rotor) return;
+  let state: Drive = { angle: 0, energy: 0 },
+    impulse = 0,
+    frame = 0,
     last = 0,
-    time = 0,
-    targetX = 0,
-    targetY = 0,
-    x = 0,
+    painted = 0;
+  let inView = false,
+    running = false,
+    fine = true,
+    slow = 0;
+  let x = 0,
     y = 0,
-    pulse = 0,
-    scroll = 0,
-    inView = false;
-  let lastOffset = '';
+    tx = 0,
+    ty = 0;
   const events = new AbortController();
-  const opts = { signal: events.signal, passive: true };
-  function resize() {
-    const size = Math.min(1360, Math.round(canvas.clientWidth * devicePixelRatio));
-    canvas.width = canvas.height = size;
-    ctx!.setTransform(size / 1000, 0, 0, size / 1000, 0, 0);
-  }
-  function progress() {
-    scroll = Math.min(1, Math.max(0, -hero!.getBoundingClientRect().top / hero!.offsetHeight));
-  }
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  hero.addEventListener(
-    'pointermove',
-    (event) => {
-      if (event.pointerType === 'touch') return;
-      const b = hero.getBoundingClientRect();
-      targetX = (18 * (event.clientX - b.left)) / b.width - 9;
-      targetY = (16 * (event.clientY - b.top)) / b.height - 8;
-    },
-    opts,
-  );
-  hero.addEventListener(
-    'pointerleave',
-    () => {
-      targetX = targetY = 0;
-    },
-    opts,
-  );
-  trigger.addEventListener(
-    'click',
-    () => {
-      pulse = 1;
-    },
-    opts,
-  );
-  window.addEventListener('scroll', progress, opts);
-  function draw(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    time += dt * (1 + pulse * pulse * 16);
-    pulse = Math.max(0, pulse - dt * 0.76);
-    x += (targetX - x) * dt * 5;
-    y += (targetY + scroll * 40 - y) * dt * 5;
-    const offset = x.toFixed(2) + 'px ' + y.toFixed(2) + 'px';
-    if (lastOffset !== offset) {
-      lastOffset = offset;
-      canvas.style.translate = art.style.translate = offset;
+  const options = { passive: true, signal: events.signal };
+  const resize = new ResizeObserver(() => {
+    const size = Math.min(1460, Math.round(canvas.clientWidth * devicePixelRatio));
+    if (size > 0 && size !== canvas.width) {
+      canvas.width = canvas.height = size;
+      ctx.setTransform(size / 1000, 0, 0, size / 1000, 0, 0);
+      paint();
     }
+  });
+  function tick(now: number) {
+    const dt = Math.max(0, now - last) / 1000;
+    last = Math.max(last, now);
+    state = advance(state, dt);
+    const fraction = 1 - Math.exp(-6.5 * dt);
+    x += (tx - x) * fraction;
+    y += (ty - y) * fraction;
+  }
+  function paint() {
     ctx!.clearRect(0, 0, 1000, 1000);
-    ctx!.save();
-    rotor(ctx!, time, pulse);
-    ctx!.translate(476, 495);
-    ctx!.rotate(-0.404);
-    plasma(ctx!, time, pulse);
-    ctx!.lineCap = 'round';
-    ctx!.strokeStyle = '#ffc88e';
-    for (const particle of dust) {
-      const { r, phase, offset, speed } = particle;
-      const a = phase + time * speed,
-        depth = Math.sin(a);
-      const u = r * Math.cos(a),
-        v = -0.115 * r * depth + offset;
-      if (depth > 0 && Math.hypot(u, v) < 148) continue;
-      ctx!.globalAlpha = (0.4 + 0.24 * Math.sin(time * 2 + phase) + pulse * 0.35) * (depth > 0 ? 0.5 : 1);
-      ctx!.lineWidth = 1.2 + speed;
-      ctx!.beginPath();
-      ctx!.moveTo(u, v);
-      ctx!.lineTo(u + depth * (6 + pulse * 34), v + Math.cos(a) * (1 + pulse * 4));
-      ctx!.stroke();
+    tracks(ctx!, state, impulse);
+    stream(ctx!, state, fine);
+    const offset = x.toFixed(2) + 'px ' + y.toFixed(2) + 'px';
+    if (rotor!.style.translate !== offset) rotor!.style.translate = offset;
+  }
+  function draw(now: number) {
+    if (!running) return;
+    if (now - painted >= (fine ? 15 : 31)) {
+      if (fine && painted) {
+        slow = Math.max(0, slow + (now - painted > 39 ? 1 : -1));
+        if (slow >= 8) fine = false;
+      }
+      tick(now);
+      painted = now;
+      paint();
     }
-    if (pulse) {
-      ctx!.globalAlpha = pulse * 0.84;
-      ctx!.lineWidth = 3 * pulse;
-      ctx!.strokeStyle = '#ff5029';
-      ctx!.setLineDash([45, 8, 6, 4]);
-      ctx!.beginPath();
-      ctx!.arc(0, 0, 146 + 315 * (1 - pulse), 0, Math.PI * 2);
-      ctx!.stroke();
-    }
-    ctx!.restore();
     frame = requestAnimationFrame(draw);
   }
   function sync() {
+    const next = inView && !document.hidden && !trigger.disabled;
+    if (next === running) return;
+    running = next;
     cancelAnimationFrame(frame);
-    if (inView && !document.hidden) {
-      progress();
+    if (running) {
       last = performance.now();
+      painted = 0;
       frame = requestAnimationFrame(draw);
     }
   }
@@ -187,21 +207,56 @@ function animate(canvas: HTMLCanvasElement, trigger: HTMLButtonElement) {
     inView = entry.isIntersecting;
     sync();
   });
-  visibility.observe(hero);
-  document.addEventListener('visibilitychange', sync, opts);
+  const paused = new MutationObserver(sync);
+  paused.observe(trigger, { attributes: true, attributeFilter: ['disabled'] });
+  visibility.observe(view);
+  resize.observe(canvas);
+  document.addEventListener('visibilitychange', sync, options);
+  trigger.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!running || e.pointerType === 'touch') return;
+      const b = view.getBoundingClientRect();
+      tx = 18 * ((e.clientX - b.left) / b.width - 0.5);
+      ty = 18 * ((e.clientY - b.top) / b.height - 0.5);
+    },
+    options,
+  );
+  trigger.addEventListener(
+    'pointerleave',
+    () => {
+      tx = ty = 0;
+    },
+    options,
+  );
+  trigger.addEventListener(
+    'click',
+    (e) => {
+      if (!running) return;
+      tick(performance.now());
+      const b = canvas.getBoundingClientRect();
+      const x = e.clientX - b.left - b.width / 2,
+        y = e.clientY - b.top - b.height / 2;
+      const contact = e.detail && Math.hypot(x, y) > 8 ? bearing(x, y) : Math.PI - tilt;
+      impulse = contact - state.angle;
+      state = boost(state);
+      paint();
+    },
+    options,
+  );
   return () => {
+    running = false;
     cancelAnimationFrame(frame);
+    resize.disconnect();
     visibility.disconnect();
-    observer.disconnect();
+    paused.disconnect();
     events.abort();
-    art.style.translate = '';
-    canvas.style.translate = '';
-    ctx.clearRect(0, 0, 1000, 1000);
+    rotor.style.translate = '';
   };
 }
 
 export function OrbitMotion() {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [paused, pause] = useState(false);
   const [reduced, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -212,24 +267,44 @@ export function OrbitMotion() {
     return () => media.removeEventListener('change', update);
   }, []);
   useEffect(() => {
-    if (!paused && !reduced && ref.current && trigger.current) return animate(ref.current, trigger.current);
-  }, [paused, reduced]);
-  if (reduced) return null;
+    if (!reduced && canvas.current && trigger.current) return animate(canvas.current, trigger.current);
+  }, [reduced]);
   return (
     <>
-      {!paused && (
-        <>
-          <canvas className="particles" aria-hidden ref={ref} />
-          <button ref={trigger} className="orbit-trigger" aria-label="加速轨道" title="加速轨道" />
-        </>
+      <div className="drive">
+        <div className="rotor" style={{ animationPlayState: paused ? 'paused' : 'running' }}>
+          <img
+            className="universe"
+            fetchPriority="high"
+            alt=""
+            width={2050}
+            height={2050}
+            src={web('/eclipse-drive.webp')}
+            srcSet={web('/eclipse-drive-small.webp') + ' 950w, ' + web('/eclipse-drive.webp') + ' 2050w'}
+            sizes="(max-width:740px) min(109vw, 552px), min(66vw, 1170px)"
+          />
+          {!reduced && <canvas ref={canvas} className="particles" aria-hidden />}
+        </div>
+        {!reduced && (
+          <button
+            ref={trigger}
+            disabled={paused}
+            className="orbit-trigger"
+            aria-label="加速轨道"
+            title="加速轨道"
+          />
+        )}
+      </div>
+      {!reduced && (
+        <button
+          className="motion-control"
+          aria-label={paused ? '播放轨道动画' : '暂停轨道动画'}
+          onClick={() => pause((p) => !p)}
+        >
+          <span aria-hidden>{paused ? '继续' : '暂停'}</span>
+          {paused ? <Play size={18} /> : <Pause size={18} />}
+        </button>
       )}
-      <button
-        className="motion-control"
-        aria-label={paused ? '播放轨道动画' : '暂停轨道动画'}
-        onClick={() => pause(!paused)}
-      >
-        {paused ? <Play size={18} /> : <Pause size={18} />}
-      </button>
     </>
   );
 }
