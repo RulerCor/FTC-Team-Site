@@ -310,6 +310,9 @@ footer .navitem {
 }
 
 /* Keep the access form in the same position while the login state is being checked. */
+main:has(.port-signin, .port-loading, .work-profile) {
+  background: white;
+}
 [data-page='manage']:not(:has(.port-desk > .split)) .mast {
   display: none;
 }
@@ -385,6 +388,20 @@ main .paper :is(.work-profile, .port-signin) h1 {
 .provider-invite summary {
   padding: 12px 0;
   font-weight: 700;
+}
+.invitation-kind {
+  background: #f3f4f6;
+  padding: 10px 14px;
+}
+.provider-invite .invitation-kind {
+  margin-bottom: 12px;
+}
+.invitation-kind button {
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.32em;
+  color: var(--accent-ink);
 }
 .provider-invite a {
   display: inline-block;
@@ -541,8 +558,17 @@ main .paper :is(.work-profile, .port-signin) h1 {
   }
 }
 .brand[data-long] {
+  min-width: 0;
   font-size: clamp(1.18rem, 2.32vw, 1.72rem);
   font-stretch: 62%;
+}
+.brand[data-long] span {
+  max-width: min(12rem, 38vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand img {
+  flex: none;
 }
 .lib-number[data-long] strong {
   font-size: 20cqw;

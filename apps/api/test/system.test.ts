@@ -16,7 +16,7 @@ function verifyRefs(value: unknown, schemas: Record<string, unknown>) {
 }
 
 describe('HTTP 与前后端契约', () => {
-  it('本机演示通过独立 HTTP 端口读取合成资料、登录、筛选队内资料、下载和登出', async () => {
+  it('本机演示通过独立 HTTP 端口读取合成资料、登录、筛选内部资料、下载和登出', async () => {
     const { app } = await buildApp({ ...config(), mode: 'demo' });
     try {
       const address = await app.listen({ port: 0, host: '127.0.0.1' }),
@@ -26,7 +26,9 @@ describe('HTTP 与前后端契约', () => {
       const live = await fetch(base + '/site');
       assert.equal(live.status, 200);
       assert.match(live.headers.get('cache-control')!, /no-store/);
-      assert.equal((await live.json()).site.teamNumber, '8347');
+      const { site } = await live.json();
+      assert.equal(site.title, 'Orbit Studio');
+      assert.equal(site.teamNumber, undefined);
       const publicList = await (await fetch(base + '/resources')).json();
       assert.equal(publicList.total, 1);
       const library = await (await fetch(base + '/resolve?path=/resources')).json();
@@ -99,17 +101,58 @@ describe('HTTP 与前后端契约', () => {
 });
 
 describe('模块开关与持久化重启', () => {
+  it('纯内容站只需页面与文章，演示、导航、入口和接口契约均不依赖可选模块', async () => {
+    const features = { members: false, resources: false, seasons: false };
+    const { app } = await buildApp({ ...config(), mode: 'demo', features });
+    try {
+      const index = (await app.inject('/')).json();
+      const spec = (await app.inject('/openapi.json')).json();
+      const site = (await app.inject(index.links.site)).json();
+      assert.deepEqual(site.features, features);
+      assert.equal(spec.paths['/api/v1/editor/current-season'], undefined);
+      assert.equal(site.site.title, 'Orbit Studio');
+      const home = (await app.inject(index.links.home)).json();
+      assert.deepEqual(
+        home.blocks.map((block: { type: string }) => block.type),
+        ['hero', 'posts'],
+      );
+      assert.ok((await app.inject(index.links.posts)).json().items.length > 0);
+      for (const key of Object.keys(features)) {
+        assert.equal(index.links[key], undefined);
+        assert.equal(spec.paths['/api/v1/' + key], undefined);
+        assert.equal((await app.inject('/api/v1/' + key)).statusCode, 404);
+        assert.ok(!JSON.stringify(site.navigation).includes('"/' + key + '"'));
+      }
+    } finally {
+      await app.close();
+    }
+  });
   it('关闭后隐藏路由、筛选、公开导航和区块；仍可发布通用文章，重启模块恢复引用', async () => {
-    const dir = await mkdtempDisposable(join(tmpdir(), 'ftc8347-site-'));
+    const dir = await mkdtempDisposable(join(tmpdir(), 'website-platform-'));
     const cfg = { ...config(), database: dir.path };
     let site: Awaited<ReturnType<typeof start>> | undefined;
     try {
       site = await start({ config: cfg });
       const s = await site.publish(season('old-season'));
       const cat = await site.publish({ kind: 'category', title: '社团消息' });
+      const library = await site.publish({
+        kind: 'page',
+        title: '下载中心',
+        slot: 'resources',
+        blocks: [{ type: 'resources' }, { type: 'posts', mode: 'assigned' }],
+      });
+      const people = await site.publish({
+        kind: 'page',
+        title: '通讯录',
+        slot: 'members',
+        blocks: [{ type: 'members' }],
+      });
+      const hiddenDraft = await site.create(season('upcoming'));
+      const file = await site.upload('note.md', Buffer.from('sample'));
       const post = await site.publish({
         kind: 'post',
         title: '旧站稿件',
+        targetPageId: library.id,
         seasonId: s.id,
         categoryId: cat.id,
         blocks: [text],
@@ -128,10 +171,14 @@ describe('模块开关与持久化重启', () => {
         kind: 'page',
         title: '信息',
         slot: 'home',
-        blocks: [text, { type: 'resources' }],
+        blocks: [
+          { ...text, links: [{ label: '查看下载', target: { type: 'internal', id: library.id } }] },
+          { type: 'resources' },
+        ],
       });
-      await site.publish({
+      const menu = await site.publish({
         kind: 'menu',
+        footer: [{ label: '联系成员', target: { type: 'internal', id: people.id } }],
         header: ['home', 'seasons', 'members', 'resources'].map((name) => ({
           label: name,
           target: { type: 'collection', name },
@@ -157,6 +204,46 @@ describe('模块开关与持久化重启', () => {
       verifyRefs(spec, spec.components.schemas);
       const info = await site.call('GET', '/site');
       assert.equal(info.navigation.header.length, 1);
+      assert.equal(info.navigation.footer.length, 0);
+      const desk = await site.call('GET', '/editor/workspace', site.owner);
+      assert.equal(desk.counts.find((v: { kind: string }) => v.kind === 'page').total, 1);
+      assert.equal(
+        desk.counts.some((v: { kind: string }) => ['resource', 'season'].includes(v.kind)),
+        false,
+      );
+      assert.equal((await site.call('GET', '/editor/documents?kind=page', site.owner)).total, 1);
+      for (const doc of [s, resource, library, people, hiddenDraft]) {
+        for (const tail of ['', '/history', '/history/1', '/preview'])
+          await site.call('GET', '/editor/documents/' + doc.id + tail, site.owner, undefined, 404);
+        await site.command(doc, 'restore', site.owner, { revision: 1 }, 404);
+      }
+      await site.command(hiddenDraft, 'submit', site.owner, {}, 404);
+      await site.save(hiddenDraft, hiddenDraft.data, site.owner, 404);
+      await site.call('POST', '/editor/documents/' + library.id + '/copy', site.owner, {}, 404);
+      await site.upload('another.md', Buffer.from('text'), 404);
+      await site.call(
+        'PUT',
+        '/editor/assets/' + file.id + '/permission',
+        site.owner,
+        {
+          action: 'approve',
+          expectedVersion: 1,
+          scopes: ['file-public'],
+          evidence: 'test',
+          credit: 'sample',
+          reviewed: true,
+          expiresAt: '2027-08-01T00:00:00Z',
+        },
+        422,
+      );
+      const draft = await site.create({
+        kind: 'page',
+        title: '新页面',
+        blocks: [{ ...text, links: [{ label: '新增链接', target: { type: 'internal', id: library.id } }] }],
+      });
+      await site.command(draft, 'publish', site.owner, {}, 422);
+      const nav = await site.call('GET', '/editor/documents/' + menu.id, site.owner);
+      await site.command(await site.save(nav, { ...nav.data, title: '更新导航' }), 'publish');
       const article = await site.call('GET', '/posts/' + post.id);
       assert.equal(article.season, null);
       assert.equal((await site.call('GET', '/posts?seasonId=' + s.id)).total, 0);
@@ -174,6 +261,14 @@ describe('模块开关与持久化重启', () => {
       assert.equal(restored.season.id, s.id);
       assert.equal((await site.call('GET', '/resolve?path=/')).blocks[1].items[0].id, resource.id);
       assert.equal((await site.call('GET', '/site')).navigation.header.length, 4);
+      assert.equal((await site.call('GET', '/site')).navigation.footer[0].target.href, '/members');
+      assert.equal((await site.call('GET', '/resolve?path=/')).blocks[0].links[0].href, '/resources');
+      assert.equal((await site.call('GET', '/resolve?path=/resources')).blocks[1].items[0].id, post.id);
+      assert.equal(
+        (await site.call('GET', '/editor/documents/' + hiddenDraft.id, site.owner)).version,
+        hiddenDraft.version,
+      );
+      await site.approve(file.id, ['file-public']);
     } finally {
       await site?.close();
       await dir.remove();

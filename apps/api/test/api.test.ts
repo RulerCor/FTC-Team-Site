@@ -60,6 +60,7 @@ describe('内容工作流', () => {
       title: '稿件',
       categoryId: category.id,
     });
+    assert.equal(draft.data.blocks[0].type, 'text');
     const data = {
       ...draft.data,
       slug: 'drive',

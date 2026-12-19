@@ -68,6 +68,19 @@ describe('邀请、绑定、角色与交接', () => {
   afterEach(async () => {
     await h?.close();
   });
+  it('独立网站在第三方登录失败或取消后返回已配置的前端，仅携带错误码', async () => {
+    h.ctx.config.webOrigin = 'https://site.example.org';
+    const cancelled = await (await begin('school'))('');
+    assert.equal(cancelled.statusCode, 303);
+    assert.equal(cancelled.headers.location, 'https://site.example.org/auth/complete?error=LOGIN_CANCELLED');
+    const unknown = await (await begin('school'))('unknown');
+    assert.equal(unknown.statusCode, 303);
+    assert.equal(
+      unknown.headers.location,
+      'https://site.example.org/auth/complete?error=INVITATION_REQUIRED',
+    );
+    assert.equal(unknown.headers['referrer-policy'], 'no-referrer');
+  });
   it('初始管理员只能通过预置身份进入正式接口，不提供演示登录', async () => {
     const conf = config();
     conf.mode = 'development';

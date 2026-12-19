@@ -9,11 +9,13 @@ for (const sig of ['SIGINT', 'SIGTERM'])
   });
 try {
   const address = await app.listen({ host: config.host, port: config.port });
-  console.info(`Team API ${address} · ${config.mode} · ${address}/openapi.json`);
-  if (config.mode === 'demo')
-    console.info(
-      `仅限本机的临时演示库，关闭即清空。请勿录入真实队员资料。\n  ${address}/api/v1/site\n  ${address}/api/v1/members\n  ${address}/api/v1/resources`,
-    );
+  console.info(`Modular Website Platform API ${address} · ${config.mode} · ${address}/openapi.json`);
+  if (config.mode === 'demo') {
+    console.info('本机临时演示库，关闭即清空。请勿录入真实资料。');
+    for (const route of ['site', 'resolve?path=/', 'posts']) console.info(`  ${address}/api/v1/${route}`);
+    for (const [route, enabled] of Object.entries(config.features))
+      if (enabled) console.info(`  ${address}/api/v1/${route}`);
+  }
 } catch (error) {
   await app.close();
   throw error;

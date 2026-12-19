@@ -92,7 +92,7 @@ async function store(tx: Tx, ctx: Context, a: Actor, id: string, rev: number, da
 }
 export async function create(tx: Tx, ctx: Context, a: Actor, data: Draft, personId?: string) {
   canEdit(a, data);
-  requireThat(data.kind !== 'profile' || personId, 422, 'ROSTER_LINK_REQUIRED', '请从队员档案创建公开简介');
+  requireThat(data.kind !== 'profile' || personId, 422, 'ROSTER_LINK_REQUIRED', '请从成员档案创建公开简介');
   requireThat(enabledContent(data, ctx.config), 404, 'MODULE_DISABLED', '该模块未启用');
   const id = randomUUID();
   prepare(data, id);
@@ -116,6 +116,7 @@ export async function save(
   canEdit(a, data);
   expectVersion(doc.version, expected);
   requireThat(data.kind === doc.kind, 422, 'TYPE_FIXED', '不能更换内容类型');
+  requireThat(enabledContent(data, ctx.config), 404, 'MODULE_DISABLED', '该模块未启用');
   const prior = await latest(tx, doc);
   prepare(data, doc.id, prior);
   if (restoreFrom && 'slug' in prior && 'slug' in data) data.slug = prior.slug;

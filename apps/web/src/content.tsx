@@ -123,7 +123,7 @@ export function Blocks({ blocks, site }: { blocks: Block[]; site: Site }) {
               'cards',
               'facts',
               'action',
-            ].includes(b.type) && <p>此内容需要新版页面支持，请联系 {site.site?.contact || '战队'}。</p>}
+            ].includes(b.type) && <p>此内容需要新版页面支持，请联系 {site.site?.contact || '管理员'}。</p>}
           </section>
         );
       })}
@@ -161,8 +161,8 @@ export function Article({
           title={c.title}
           subtitle={
             c.kind === 'page'
-              ? 'FTC TEAM ' + (site.site?.teamNumber || '0000')
-              : labels[c.kind] + (c.visibility === 'team' ? ' · 仅限队内' : '')
+              ? site.site?.title || labels.page
+              : labels[c.kind] + (c.visibility === 'team' ? ' · 仅限内部' : '')
           }
         />
       )}
@@ -183,7 +183,7 @@ export function Article({
               )}
               {c.role && (
                 <b>
-                  {c.role} · {c.alumni ? '往届队员' : '在队'}
+                  {c.role} · {c.alumni ? '往届成员' : '现任'}
                 </b>
               )}
               {(c.skills || c.tags)?.map((t) => (
@@ -290,7 +290,7 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
   const facet = (key: string) => list.value?.facets?.[key]?.map((v): [string, string] => [v, v]);
   return (
     <>
-      <Mast title={labels[kind]} subtitle={'FTC TEAM ' + (site.site?.teamNumber || '0000')} />
+      <Mast title={labels[kind]} subtitle={site.site?.title || labels.page} />
       <div className="wrap paper">
         {extra?.summary && <p className="lead">{extra.summary}</p>}
         {extra && <Blocks site={site} blocks={extra.blocks?.filter((b) => b.type !== kind) || []} />}
@@ -299,7 +299,7 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
             <a className="btn ink" href="/manage">
               登录网站管理
             </a>
-            <span>登录后可查看队内资料。</span>
+            <span>登录后可查看内部资料。</span>
           </div>
         )}
         {res && signed && (
@@ -308,7 +308,7 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
               公开资料
             </a>
             <a className={'btn ' + (team ? 'ink' : 'outline')} href={web('/resources?team=1')}>
-              队内资料
+              内部资料
             </a>
           </div>
         )}
@@ -343,8 +343,8 @@ export function Collection({ site, signed }: { site: Site; signed: boolean }) {
               <>
                 {select('group', '所有组别', facet('groups'))}
                 {select('skill', '所有技能', facet('skills'))}
-                {select('status', '所有队员', [
-                  ['active', '在队'],
+                {select('status', '所有成员', [
+                  ['active', '现任'],
                   ['alumni', '往届'],
                 ])}
               </>

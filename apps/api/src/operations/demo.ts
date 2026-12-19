@@ -39,12 +39,11 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
   await send('/auth/demo', { as: 'owner' });
   await live({
     kind: 'site',
-    title: 'FTC 机器人战队 · 演示站',
-    summary: '以下为合成样例，不代表真实队史或人员。',
-    teamNumber: '8347',
-    contact: 'team@example.org',
+    title: 'Orbit Studio',
+    summary: '开放设计工作室 · 本地演示，项目和人员均为虚构样例。',
+    contact: 'studio@example.org',
   });
-  const category = await live({ kind: 'category', title: '工程记录' });
+  const category = await live({ kind: 'category', title: '项目笔记' });
   let seasonId: string | undefined;
   if (features.seasons) {
     const season = await live({
@@ -65,34 +64,33 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
   const about = await live({
     kind: 'page',
     slot: 'about',
-    title: '关于战队',
-    summary: 'FIRST 科技挑战赛（FTC）机器人战队演示站。',
+    title: '关于我们',
+    summary: 'Orbit Studio 是一个虚构的开放设计工作室。',
     blocks: [
       {
         type: 'text',
-        heading: '从第一次比赛出发',
-        body: '在 FIRST 科技挑战赛中，学生们共同设计、制造和编程，让机器人在自主阶段和手动控制阶段完成赛季任务。每个赛季从解读规则开始，一直到机器人走上赛场。',
+        heading: '工作室开放日',
+        body: '每次开放日，我们带来一件仍在打磨的作品。来访者试用原型，设计师记下问题。下一版发布时，我们会把改动和理由写进项目笔记。',
       },
       {
         type: 'text',
-        heading: '关于这份档案',
-        body: '这里收录赛季、工程记录与共享资料。当前为本地演示，赛季、文章、队员和资料均为合成样例。',
-        links: [
-          {
-            label: 'FIRST 官方赛事页',
-            target: { type: 'external', url: 'https://ftc-events.firstinspires.org/' },
-          },
-        ],
+        heading: '项目笔记',
+        body: '从一张草图到一次公开测试，记录设计决定背后的观察。',
+        links: [{ label: '浏览项目笔记', target: { type: 'collection', name: 'posts' } }],
       },
     ],
   });
   const topic = await live({
     kind: 'page',
-    title: '工程开放日 · 示例',
+    title: '工作室开放日',
     slug: 'open-day',
     template: 'event',
     blocks: [
-      { type: 'text', heading: '活动简介', body: '这是一个虚构专题。可从这个页面创建定向文章。' },
+      {
+        type: 'text',
+        heading: '活动简介',
+        body: '本期开放日邀请来访者试用第一版原型，下面是设计师的现场笔记。',
+      },
       { type: 'posts', heading: '现场记录', mode: 'assigned' },
     ],
   });
@@ -103,25 +101,25 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     categoryId: category.id,
     seasonId,
     targetPageId: topic.id,
-    tags: ['工程', '演示'],
+    tags: ['设计', '原型'],
     blocks: [
       {
         type: 'text',
         heading: '先写问题，再记观察',
-        body: '把测试条件、预期、实际观察和下一步分开记录。此文仅作为排版样例。',
+        body: '把测试条件、预期、实际观察和下一步分开记录。例如，试用者第一次打开目录时会去哪里找资料？先请对方完成任务，再问是什么让他选择了那个入口。',
       },
     ],
   });
   for (const [title, slug, body] of [
     [
-      '从草图到原型：如何组织一次设计评审',
+      '从草图到原型，怎样组织一次设计评审？',
       'design-review',
       '带上任务限制、草图和可运行的原型。评审时先演示动作，再把不同方案放在相同条件下比较，最后记录下一轮要验证的假设。',
     ],
     [
-      '自动阶段调试：把一段路线拆成三个问题',
-      'route-testing',
-      '起点是否一致？转弯后角度是否准确？终点偏差是否可重复？对每一段单独记录数据，再回到整条路线复测。',
+      '开放日之后，我们重做了资料目录',
+      'library-notes',
+      '来访者记得自己要完成的任务，却不知道文件由哪个部门制作。我们把模板按用途排列，原来的部门分类保留为筛选项。',
     ],
   ])
     await live({
@@ -130,12 +128,12 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
       slug,
       categoryId: category.id,
       seasonId,
-      byline: '工程组 · 示例',
+      byline: 'Orbit Studio',
       blocks: [{ type: 'text', body }],
     });
   if (features.members) {
     const person = await send<{ id: string }>('/archive/members', {
-      name: '合成队员 01',
+      name: '示例成员 01',
       code: 'SAMPLE-01',
       role: '项目记录',
       skills: ['文档'],
@@ -146,7 +144,7 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     });
     const profile = await send<Work>(`/archive/members/${person.id}/profile`, {
       kind: 'profile',
-      title: '队员甲（虚构）',
+      title: '林星（演示）',
       slug: 'demo-member',
       role: '项目记录',
       skills: ['文档'],
@@ -164,11 +162,11 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     await live({
       kind: 'page',
       slot: 'members',
-      title: '队员 · 演示',
+      title: '成员 · 演示',
       template: 'collection',
       blocks: [
         { type: 'text', body: '本页只有经授权的合成简介。' },
-        { type: 'members', heading: '队员简介' },
+        { type: 'members', heading: '成员简介' },
       ],
     });
   }
@@ -179,17 +177,17 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
       title: '分享资料',
       template: 'collection',
       blocks: [
-        { type: 'text', heading: '资料说明', body: '按分类和赛季查找资料。使用前请核对版本、作者和许可。' },
+        { type: 'text', heading: '资料说明', body: '按分类和标签查找资料。使用前请核对版本、作者和许可。' },
         { type: 'resources', heading: '可下载的样例' },
       ],
     });
     for (const visibility of ['public', 'team'] as const) {
-      const name = visibility === 'public' ? '测试记录模板' : '队内交接清单';
+      const name = visibility === 'public' ? '测试记录模板' : '内部交接清单';
       const content =
         visibility === 'public'
           ? '## 日期和条件\n\n## 预期与实际观察\n\n## 下一步'
           : '- 复核本期草稿\n- 核实人员任期\n- 交接资料许可';
-      const boundary = '----ftc8347sample';
+      const boundary = '----site-demo-upload';
       const body = Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${visibility}-demo.md"\r\nContent-Type: text/markdown\r\n\r\n# ${name}（合成演示）\n\n${content}\n\r\n--${boundary}--\r\n`,
       );
@@ -219,7 +217,7 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
         category: '模板',
         tags: ['记录'],
         seasonId,
-        license: visibility === 'public' ? 'CC0 1.0' : '仅限队内',
+        license: visibility === 'public' ? 'CC0 1.0' : '仅限内部',
         credit: '演示站',
         source: { type: 'file', assetId: asset.id },
       });
@@ -232,28 +230,28 @@ export async function seedDemo(app: FastifyInstance, ctx: Context) {
     blocks: [
       {
         type: 'hero',
-        heading: 'FTC Robotics',
-        body: 'FIRST 科技挑战赛机器人战队',
+        heading: 'Orbit Studio',
+        body: '开放设计工作室。分享项目笔记、原型与设计资料。',
         buttons: [
-          { label: '了解战队', target: { type: 'internal', id: about.id } },
-          ...(seasonId ? [{ label: '赛季档案', target: { type: 'collection', name: 'seasons' } }] : []),
+          { label: '了解我们', target: { type: 'internal', id: about.id } },
+          { label: '工作室开放日', target: { type: 'internal', id: topic.id } },
         ],
       },
       { type: 'posts', heading: '近期动态' },
-      ...(features.members ? [{ type: 'members', heading: '队员' }] : []),
+      ...(features.members ? [{ type: 'members', heading: '成员' }] : []),
       ...(features.resources ? [{ type: 'resources', heading: '分享资料' }] : []),
     ],
   });
   const entry = (label: string, name: string) => ({ label, target: { type: 'collection', name } });
   await live({
     kind: 'menu',
-    footer: [{ label: '开放日 · 示例', target: { type: 'internal', id: topic.id } }],
+    footer: [{ label: '工作室开放日', target: { type: 'internal', id: topic.id } }],
     header: [
       entry('首页', 'home'),
-      { label: '关于战队', target: { type: 'internal', id: about.id } },
+      { label: '关于我们', target: { type: 'internal', id: about.id } },
       ...(features.seasons ? [entry('赛季档案', 'seasons')] : []),
-      entry('战队动态', 'posts'),
-      ...(features.members ? [entry('队员介绍', 'members')] : []),
+      entry('项目笔记', 'posts'),
+      ...(features.members ? [entry('成员介绍', 'members')] : []),
       ...(features.resources ? [entry('资料分享', 'resources')] : []),
     ],
   });

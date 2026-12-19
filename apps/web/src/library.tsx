@@ -1,9 +1,9 @@
 import { useDecision } from './decision';
 import { useState, type FormEvent } from 'react';
-import { api, labels, query, useApi, web, workspace, type Page } from './api';
+import { api, labels, query, useApi, web, workspace, type Page, type Site } from './api';
 import { Modal, Notice, Pager } from './shell';
 import { useTask, type Asset, type Draft } from './fields';
-const scopes: Record<string, string> = { ...labels, 'file-public': '公开资料', 'file-team': '队内资料' };
+const scopes: Record<string, string> = { ...labels, 'file-public': '公开资料', 'file-team': '内部资料' };
 function Authorization() {
   return (
     <>
@@ -21,7 +21,15 @@ function Authorization() {
 function grant(form: FormData) {
   return { evidence: form.get('evidence'), expiresAt: new Date(String(form.get('expiresAt'))).toISOString() };
 }
-function Approval({ asset, close }: { asset: Asset; close: () => void }) {
+function Approval({
+  asset,
+  close,
+  features,
+}: {
+  asset: Asset;
+  close: () => void;
+  features: Site['features'];
+}) {
   const ask = useDecision();
   const task = useTask(),
     img = asset.media_type === 'image';
@@ -55,13 +63,21 @@ function Approval({ asset, close }: { asset: Asset; close: () => void }) {
       ) : (
         <a href={'/api/v1' + url + '/review-file'}>下载核对文件</a>
       )}
-      {asset.status !== 'approved' && (
+      {!img && !features.resources && <p>资料模块已停用。现有文件可以核查或停用。</p>}
+      {asset.status !== 'approved' && (img || features.resources) && (
         <form className="stack" onSubmit={submit}>
           <label>
             允许用途
             <select name="scope">
               {(img
-                ? ['post', 'page', 'resource', 'season', 'site', 'profile']
+                ? [
+                    'post',
+                    'page',
+                    'site',
+                    ...(features.resources ? ['resource'] : []),
+                    ...(features.seasons ? ['season'] : []),
+                    ...(features.members ? ['profile'] : []),
+                  ]
                 : ['file-team', 'file-public']
               ).map((s) => (
                 <option value={s} key={s}>
@@ -134,7 +150,7 @@ function Approval({ asset, close }: { asset: Asset; close: () => void }) {
     </Modal>
   );
 }
-export function MediaLibrary({ publisher }: { publisher: boolean }) {
+export function MediaLibrary({ publisher, features }: { publisher: boolean; features: Site['features'] }) {
   const task = useTask(),
     [asset, open] = useState<Asset>();
   const { value, error } = useApi<Page<Asset> & { limit: number }>(
@@ -155,12 +171,16 @@ export function MediaLibrary({ publisher }: { publisher: boolean }) {
         }}
       >
         <label>
-          图片不超过 10 MiB，资料不超过 32 MiB
+          图片不超过 10 MiB{features.resources && '，资料不超过 32 MiB'}
           <input
             type="file"
             name="file"
             required
-            accept=".jpg,.jpeg,.png,.webp,.pdf,.zip,.md,.txt,.csv,.json,.step,.stp"
+            accept={
+              features.resources
+                ? '.jpg,.jpeg,.png,.webp,.pdf,.zip,.md,.txt,.csv,.json,.step,.stp'
+                : '.jpg,.jpeg,.png,.webp'
+            }
           />
         </label>
         <button className="btn" disabled={task.busy}>
@@ -200,7 +220,7 @@ export function MediaLibrary({ publisher }: { publisher: boolean }) {
           <Pager page={value.page} pages={Math.ceil(value.total / value.limit)} />
         </>
       )}
-      {asset && <Approval asset={asset} close={() => open(undefined)} />}
+      {asset && <Approval asset={asset} close={() => open(undefined)} features={features} />}
     </>
   );
 }
@@ -247,7 +267,7 @@ function RecordEditor({ person }: { person?: RecordData }) {
   }
   return (
     <>
-      <h1>{r ? '编辑' : '新建'}队内档案</h1>
+      <h1>{r ? '编辑' : '新建'}内部档案</h1>
       <p>私有记录不会同步到公开简介。{!workspace && '演示环境请勿填写真实个人信息。'}</p>
       <form className="stack fact" onSubmit={save}>
         <div className="fields">
@@ -256,7 +276,7 @@ function RecordEditor({ person }: { person?: RecordData }) {
             <input name="name" defaultValue={r?.name} required />
           </label>
           <label>
-            队内编号
+            内部编号
             <input name="code" defaultValue={r?.code} required pattern="[A-Za-z0-9_\-]+" />
           </label>
           <label>
@@ -272,9 +292,9 @@ function RecordEditor({ person }: { person?: RecordData }) {
             <input name="joined" type="date" defaultValue={r?.joined} />
           </label>
           <label>
-            在队状态
+            成员状态
             <select name="standing" defaultValue={r?.standing || 'active'}>
-              <option value="active">在队</option>
+              <option value="active">现任</option>
               <option value="leave">暂离</option>
               <option value="alumni">往届</option>
             </select>
@@ -289,7 +309,7 @@ function RecordEditor({ person }: { person?: RecordData }) {
           <textarea rows={4} name="notes" defaultValue={r?.notes} />
         </label>
         <button disabled={task.busy} className="btn ink">
-          保存队内档案
+          保存内部档案
         </button>
       </form>
       {person && (
@@ -383,13 +403,13 @@ export function Archive() {
   if (id || add) return <RecordEditor person={one.value} />;
   return (
     <>
-      <h1>内部队员档案</h1>
+      <h1>成员档案</h1>
       <form className="row filters">
         <input
           type="search"
           placeholder="姓名或编号"
           name="q"
-          aria-label="队员关键词"
+          aria-label="成员关键词"
           defaultValue={query.get('q') || ''}
         />
         <button className="btn ink">查询</button>

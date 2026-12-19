@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "FTC Team Site API",
+    "title": "Modular Website Platform API",
     "version": "1.0.0",
     "description": "原子发布，版本化稿件，成员档案及资料分享。管理写入使用站点会话，非浏览器调用加 X-Site-Request: 1。"
   },
@@ -5332,7 +5332,7 @@
     },
     "/api/v1/admin/accounts": {
       "get": {
-        "summary": "账号、任期和待复核队员",
+        "summary": "账号、任期和待复核成员",
         "tags": [
           "人员与站点管理"
         ],
@@ -5430,7 +5430,7 @@
     },
     "/api/v1/admin/accounts/{id}": {
       "patch": {
-        "summary": "复核入队、调整任期与角色、停权",
+        "summary": "复核申请、调整任期与角色、停权",
         "tags": [
           "人员与站点管理"
         ],
@@ -6103,7 +6103,7 @@
         "operationId": "getEditorDocuments"
       },
       "post": {
-        "summary": "创建独立草稿；公开队员简介从档案创建",
+        "summary": "创建独立草稿；公开成员简介从档案创建",
         "tags": [
           "内容工作台"
         ],
@@ -7012,7 +7012,7 @@
     },
     "/api/v1/editor/attention": {
       "get": {
-        "summary": "待核、许可到期和失效引用清单；档案员只见队员授权项",
+        "summary": "待核、许可到期和失效引用清单；档案员只见成员授权项",
         "tags": [
           "内容工作台"
         ],
@@ -7145,9 +7145,9 @@
     },
     "/api/v1/archive/members": {
       "get": {
-        "summary": "按姓名、编号、组别、在队状态或赛季检索",
+        "summary": "按姓名、编号、组别、成员状态或赛季检索",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "parameters": [
           {
@@ -7296,7 +7296,7 @@
       "post": {
         "summary": "建档（不产生登录账号或公开资料）",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -7355,7 +7355,7 @@
       "post": {
         "summary": "批量建档，默认预检；重复编号整批不写",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -7440,7 +7440,7 @@
       "post": {
         "summary": "单独导出内部档案（记录审计，不进入官网迁移包）",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -7538,7 +7538,7 @@
       "get": {
         "summary": "内部履历与单独的公开版本授权情况",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "parameters": [
           {
@@ -7584,7 +7584,7 @@
       "put": {
         "summary": "更新档案；不改变已授权的公开简介",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -7666,7 +7666,7 @@
       "delete": {
         "summary": "清除已封存档案及关联简介、历史和授权，不能撤销",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -7763,7 +7763,7 @@
       "put": {
         "summary": "封存时同步撤回公开资料，解封不重新公开",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -7865,7 +7865,7 @@
       "post": {
         "summary": "为档案单独起草公开简介，不复制私有字段",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -8029,9 +8029,9 @@
     },
     "/api/v1/archive/members/{id}/consent": {
       "put": {
-        "summary": "核准指定草稿的公开范围或撤销该队员全部公开授权",
+        "summary": "核准指定草稿的公开范围或撤销该成员全部公开授权",
         "tags": [
-          "内部队员档案"
+          "成员档案"
         ],
         "requestBody": {
           "required": true,
@@ -9287,9 +9287,9 @@
     },
     "/api/v1/members": {
       "get": {
-        "summary": "仅限已发布且在授权期内的队员公开简介",
+        "summary": "仅限已发布且在授权期内的成员公开简介",
         "tags": [
-          "队员展示"
+          "成员展示"
         ],
         "parameters": [
           {
@@ -9527,7 +9527,7 @@
     },
     "/api/v1/team/resources": {
       "get": {
-        "summary": "有效队内账号可查看的全部资料",
+        "summary": "有效成员账号可查看的全部资料",
         "tags": [
           "资料分享"
         ],
@@ -9680,7 +9680,7 @@
     },
     "/api/v1/team/resolve": {
       "get": {
-        "summary": "队内按资料分享网址或旧址解析详情",
+        "summary": "通过分享网址或旧址解析内部资料",
         "tags": [
           "资料分享"
         ],
@@ -9751,7 +9751,7 @@
     },
     "/api/v1/team/resources/{id}": {
       "get": {
-        "summary": "队内资料详情",
+        "summary": "内部资料详情",
         "tags": [
           "资料分享"
         ],

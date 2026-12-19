@@ -19,6 +19,7 @@ export type Site = {
   currentSeason: Reference | null;
 };
 export type Account = { id: string; label: string; roles: string[] };
+export type LoginMethods = { demo: boolean; providers: { label: string; id: string }[] };
 export type Page<T> = {
   items: T[];
   total: number;
@@ -154,18 +155,18 @@ export function useApi<T>(url: string | null) {
 }
 export const labels: Record<string, string> = {
   studio: '内容工作台',
-  archive: '内部队员档案',
+  archive: '成员档案',
   accounts: '账号管理',
-  'auth/complete': '队员账号',
-  posts: '战队动态',
-  members: '队员介绍',
+  'auth/complete': '成员账号',
+  posts: '最新动态',
+  members: '成员介绍',
   seasons: '赛季档案',
   resources: '资料分享',
   search: '站内搜索',
   page: '页面',
   post: '文章',
   season: '赛季',
-  profile: '队员简介',
+  profile: '成员简介',
   resource: '资料',
   menu: '站点导航',
   site: '站点设置',

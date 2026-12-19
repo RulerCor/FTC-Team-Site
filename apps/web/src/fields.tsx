@@ -39,6 +39,7 @@ export type Draft = {
   enabled?: boolean;
   tags?: string[];
   coverId?: string;
+  logoId?: string;
   [field: string]: unknown;
 };
 export type Asset = {
@@ -180,6 +181,7 @@ function Sort<T extends { hidden?: boolean }>({
   );
 }
 function LinkEditor({
+  features,
   title,
   items = [],
   docs,
@@ -188,6 +190,7 @@ function LinkEditor({
   max = 16,
 }: {
   title: string;
+  features: Site['features'];
   items?: Button[];
   docs: ListItem[];
   change: (b: Button[]) => void;
@@ -230,11 +233,14 @@ function LinkEditor({
               <option disabled value="">
                 选择目标
               </option>
-              {['home', 'posts', 'members', 'resources', 'seasons'].map((n) => (
-                <option key={n} value={n}>
-                  {labels[n] || '首页'}
-                </option>
-              ))}
+              {['home', 'posts', 'members', 'resources', 'seasons']
+                .filter((n) => features[n] !== false || t?.name === n)
+                .map((n) => (
+                  <option key={n} value={n} disabled={features[n] === false}>
+                    {labels[n] || '首页'}
+                    {features[n] === false && '（已停用）'}
+                  </option>
+                ))}
               {docs
                 .filter((d) => d.path || d.kind === 'action')
                 .map((d) => (
@@ -280,7 +286,9 @@ export function Fields({
 }) {
   const k = d.kind,
     doc = !!d.blocks,
-    assets = useOptions<Asset>(doc || k === 'resource' ? '/editor/assets?status=approved' : null),
+    assets = useOptions<Asset>(
+      doc || k === 'resource' || k === 'site' ? '/editor/assets?status=approved' : null,
+    ),
     docs = useOptions<ListItem>(k === 'menu' || doc || k === 'resource' ? '/editor/documents?' : null).filter(
       (a) => a.online,
     );
@@ -347,8 +355,9 @@ export function Fields({
       <div className="fields">
         {k === 'site' && (
           <>
-            {field('teamNumber', '队号')}
-            {field('contact', '公共邮箱')}
+            {field('teamNumber', '站点简称或编号（可选）')}
+            {field('contact', '公共邮箱', 'email')}
+            {asset('site', '站点标志（已获许可的图片）', d.logoId, (id) => set({ logoId: id || undefined }))}
           </>
         )}
         {k === 'page' && isNew && (
@@ -358,12 +367,12 @@ export function Fields({
               {Object.entries({
                 custom: '自定义页面',
                 home: '首页',
-                about: '关于战队',
+                about: '关于我们',
                 join: '加入我们',
                 partners: '合作伙伴',
                 privacy: '隐私说明',
-                resources: '资料分享',
-                members: '队员介绍',
+                ...(site.features.resources ? { resources: '资料分享' } : {}),
+                ...(site.features.members ? { members: '成员介绍' } : {}),
               }).map(([v, t]) => (
                 <option key={v} value={v}>
                   {t}
@@ -422,7 +431,7 @@ export function Fields({
             <label>
               可见范围
               <select value={d.visibility} onChange={(e) => set({ visibility: e.target.value })}>
-                <option value="team">仅队内</option>
+                <option value="team">仅内部</option>
                 <option value="public">所有访客</option>
               </select>
             </label>
@@ -450,6 +459,7 @@ export function Fields({
       {k === 'menu' &&
         (['header', 'footer'] as const).map((a) => (
           <LinkEditor
+            features={site.features}
             key={a}
             menu
             docs={docs}
@@ -493,6 +503,7 @@ export function Fields({
                       update({ image: id ? { assetId: id } : undefined }),
                     )}
                     <LinkEditor
+                      features={site.features}
                       title="按钮"
                       docs={docs}
                       max={hero ? 2 : 24}
@@ -507,8 +518,16 @@ export function Fields({
                     <select value={b.mode || 'all'} onChange={(e) => update({ mode: e.target.value })}>
                       <option value="all">全部文章</option>
                       <option value="assigned">只显示发到本页的文章</option>
-                      <option value="current">当前赛季</option>
-                      {b.mode === 'fixed' && <option value="fixed">指定赛季</option>}
+                      {(site.features.seasons || b.mode === 'current') && (
+                        <option value="current" disabled={!site.features.seasons}>
+                          当前赛季
+                        </option>
+                      )}
+                      {b.mode === 'fixed' && (
+                        <option value="fixed" disabled={!site.features.seasons}>
+                          指定赛季
+                        </option>
+                      )}
                     </select>
                   </label>
                 )}
@@ -523,7 +542,7 @@ export function Fields({
             text: '图文',
             hero: '主视觉',
             posts: '文章列表',
-            members: '队员',
+            members: '成员',
             resources: '资料',
           })
             .filter(([type]) => site.features[type] !== false)

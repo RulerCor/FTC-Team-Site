@@ -23,7 +23,7 @@ import {
   type Context,
 } from '../core/shared.js';
 import { recordDenial } from '../core/revocation.js';
-import { references, type Draft } from '../editor/model.js';
+import { enabled, references, type Draft } from '../editor/model.js';
 import { bytes, disposition, prepareAsset, writeObjects } from './store.js';
 
 const staff = { tags: ['文件与许可'], security: authDoc };
@@ -93,6 +93,18 @@ export function assetRoutes(api: Api, ctx: Context) {
       requireThat(file && file.fieldname === 'file', 400, 'MISSING_FILE', '请使用 file 字段上传文件');
       const data = await file.toBuffer();
       const prepared = await prepareAsset(file.filename, data);
+      requireThat(
+        prepared.mediaType !== 'file' || ctx.config.features.resources,
+        404,
+        'MODULE_DISABLED',
+        '资料模块未启用',
+      );
+      requireThat(
+        !req.query.seasonId || ctx.config.features.seasons,
+        404,
+        'MODULE_DISABLED',
+        '赛季模块未启用',
+      );
       return access(ctx, req, ['editor'], async (tx, a) => {
         const id = randomUUID();
         const { alt, seasonId } = req.query;
@@ -257,6 +269,14 @@ export function assetRoutes(api: Api, ctx: Context) {
             '已暂停对外发布',
           );
           requireThat(new Date(b.expiresAt) > ctx.now(), 422, 'EXPIRED', '授权已过期');
+          requireThat(
+            b.scopes.every((s) =>
+              enabled(s === 'file-team' || s === 'file-public' ? 'resource' : s, ctx.config),
+            ),
+            422,
+            'MODULE_DISABLED',
+            '授权用途对应的模块未启用',
+          );
           requireThat(
             b.scopes.every((s) => s.startsWith('file-') === (old.media_type === 'file')),
             422,

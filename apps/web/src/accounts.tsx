@@ -13,13 +13,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { api, useApi, RequestError, type Account } from './api';
+import { api, useApi, RequestError, workspace, type Account } from './api';
+import { invitationPath } from './invitations';
 import './theme.css';
 import './accounts.css';
 
 const portal = 'urn:ftc:portal';
 const roleNames: Record<string, string> = {
-  member: '队员',
+  member: '成员',
   editor: '内容编辑',
   publisher: '发布人',
   archivist: '档案员',
@@ -72,7 +73,13 @@ type Command = {
   execute: (data: FormData) => Promise<string | Ticket | void>;
 };
 type Action = Command | { invitation: Invitation };
-type Tools = { me: Me; revision: number; open: (action: Action) => void; audit: (id: string) => void };
+type Tools = {
+  canInvite: boolean;
+  me: Me;
+  revision: number;
+  open: (action: Action) => void;
+  audit: (id: string) => void;
+};
 
 const roleText = (roles: string[]) => roles.map((r) => roleNames[r] || r).join('、');
 const isPortal = (user: Me | Person) => user.identities?.some((i) => i.issuer === portal);
@@ -210,26 +217,28 @@ function accessData(data: FormData, user?: Person) {
 }
 function join(): Command {
   return {
-    title: '邀请队员',
+    title: '邀请成员',
     submit: '生成邀请码',
     fields: (
       <>
-        <p className="acct-note">
-          仅使用门户登录的队员请在 <a href="/manage">网站管理（/manage）</a>{' '}
-          邀请和分配角色。下方邀请码用于其他登录方式。
-        </p>
+        {workspace && (
+          <p className="acct-note">
+            这里发出的是<strong>工作区邀请</strong>，对方需用第三方账号授权。 如需用户名和密码，请在{' '}
+            <a href="/manage">网站管理</a> 的「账号与邀请」中生成链接。
+          </p>
+        )}
         <label>
-          队员姓名
+          成员姓名
           <input required name="label" maxLength={80} />
         </label>
         <AccessFields />
-        <p>邀请码 72 小时内可用一次。对方登录后，管理员还需复核入队。</p>
+        <p>邀请码 72 小时内可用一次。对方登录后，管理员还需复核申请。</p>
       </>
     ),
     execute: async (data) =>
       api<Ticket>('/admin/invitations', {
         type: 'join',
-        label: required(data, 'label', '请填写队员姓名。'),
+        label: required(data, 'label', '请填写成员姓名。'),
         ...accessData(data),
       }),
   };
@@ -237,7 +246,7 @@ function join(): Command {
 function edit(user: Person): Command {
   const pending = user.state === 'pending';
   return {
-    title: (pending ? '复核入队' : '管理账号') + ' · ' + user.label,
+    title: (pending ? '复核申请' : '管理账号') + ' · ' + user.label,
     fields: <AccessFields user={user} />,
     submit: pending ? '通过并启用' : '保存变更',
     async execute(data) {
@@ -264,7 +273,7 @@ function edit(user: Person): Command {
       );
       return (
         user.label +
-        (pending ? ' 已通过入队复核。' : state === 'disabled' ? ' 已停用。' : ' 的账号设置已更新。')
+        (pending ? ' 已通过成员复核。' : state === 'disabled' ? ' 已停用。' : ' 的账号设置已更新。')
       );
     },
   };
@@ -404,16 +413,27 @@ async function review(i: Invitation, me: Me, signal: AbortSignal): Promise<Comma
 }
 
 function Code({ ticket }: { ticket: Ticket }) {
-  const [message, setMessage] = useState('');
+  const link = workspace ? location.origin + invitationPath(ticket.code) : '';
+  const [copying, setCopying] = useState(false);
+  const [result, show] = useState({ text: link || ticket.code, message: '', manual: false });
   const field = useRef<HTMLTextAreaElement>(null);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(ticket.code);
-      setMessage('已复制。');
-    } catch {
+  useEffect(() => {
+    if (result.manual) {
       field.current?.focus();
       field.current?.select();
-      setMessage('请手动复制选中的代码。');
+    }
+  }, [result]);
+  async function copy(text: string) {
+    if (copying) return;
+    setCopying(true);
+    const what = text === link ? '邀请链接' : '代码';
+    try {
+      await navigator.clipboard.writeText(text);
+      show({ text, message: what + '已复制。', manual: false });
+    } catch {
+      show({ text, message: '请手动复制选中的' + what + '。', manual: true });
+    } finally {
+      setCopying(false);
     }
   }
   return (
@@ -422,20 +442,27 @@ function Code({ ticket }: { ticket: Ticket }) {
         已生成，到期时间为 {time(ticket.expiresAt)}。仅显示这一次，请在关闭前复制并私发给本人。
       </p>
       <textarea
-        aria-label="一次性代码"
+        aria-label={result.text === link ? '工作区邀请链接' : '一次性代码'}
         autoFocus
         ref={field}
         readOnly
         rows={2}
-        value={ticket.code}
+        value={result.text}
+        spellCheck={false}
         onFocus={(e) => e.target.select()}
       />
       <div className="acct-line">
-        <button className="acct-primary" onClick={copy}>
+        {link && (
+          <button className="acct-primary" disabled={copying} onClick={() => copy(link)}>
+            <Clipboard size={18} aria-hidden />
+            复制邀请链接
+          </button>
+        )}
+        <button className={link ? '' : 'acct-primary'} disabled={copying} onClick={() => copy(ticket.code)}>
           <Clipboard size={18} />
           复制代码
         </button>
-        <span role="status">{message}</span>
+        <span role="status">{result.message}</span>
       </div>
     </div>
   );
@@ -586,7 +613,7 @@ function Filters({
     </div>
   );
 }
-function People({ me, open, audit, revision }: Tools) {
+function People({ me, open, audit, revision, canInvite }: Tools) {
   const [state, setState] = useState('');
   const [page, setPage] = useState(1);
   const url = '/admin/accounts?page=' + page + '&limit=12' + (state ? '&state=' + state : '');
@@ -629,7 +656,7 @@ function People({ me, open, audit, revision }: Tools) {
                         '当前账号'
                       ) : (
                         <button className={pending ? 'acct-primary' : ''} onClick={() => open(edit(u))}>
-                          {pending ? '复核入队' : '管理账号'}
+                          {pending ? '复核申请' : '管理账号'}
                         </button>
                       )}
                     </div>
@@ -643,7 +670,7 @@ function People({ me, open, audit, revision }: Tools) {
                       </span>
                       <div className="acct-line">
                         <button onClick={() => audit(u.id)}>查看审计</button>
-                        {!self && !pending && recoverable(u).length > 0 && (
+                        {canInvite && !self && !pending && recoverable(u).length > 0 && (
                           <button onClick={() => open(recovery(u))}>恢复身份</button>
                         )}
                         {!self && u.state === 'active' && (
@@ -676,7 +703,7 @@ function Invitations({ me, open, audit, revision }: Tools) {
   return (
     <>
       <Filters
-        labels={{ '': '全部', pending: '待复核', join: '入队邀请', recovery: '身份恢复' }}
+        labels={{ '': '全部', pending: '待复核', join: '成员邀请', recovery: '身份恢复' }}
         value={filter}
         change={setFilter}
       />
@@ -711,12 +738,12 @@ function Invitations({ me, open, audit, revision }: Tools) {
                       >
                         {state}
                       </span>
-                      <span>{i.recovery_user ? '身份恢复' : '入队 · ' + roleText(i.roles)}</span>
+                      <span>{i.recovery_user ? '身份恢复' : '加入 · ' + roleText(i.roles)}</span>
                       <span>到期 {time(i.expires_at)}</span>
                       <div className="acct-line">
                         {reviewable && (
                           <button className="acct-primary" onClick={() => open({ invitation: i })}>
-                            {i.recovery_user ? '确认恢复' : '复核入队'}
+                            {i.recovery_user ? '确认恢复' : '复核申请'}
                           </button>
                         )}
                         {!i.revoked && !i.confirmed_at && (
@@ -764,7 +791,7 @@ const actions: Record<string, string> = {
   'account.login': '登录',
   'account.invited': '生成邀请',
   'account.invite_revoked': '撤回邀请',
-  'account.join_requested': '申请入队',
+  'account.join_requested': '申请加入',
   'account.changed': '变更账号',
   'account.sessions_ended': '结束会话',
   'account.bind': '绑定身份',
@@ -974,14 +1001,14 @@ function Desk({
   const tabs = [
     ...(admin
       ? [
-          { name: '队员账号', icon: Users },
+          { name: '成员账号', icon: Users },
           { name: '邀请与恢复', icon: Mail },
         ]
       : []),
     ...(allowed.length ? [{ name: '审计记录', icon: History }] : []),
     { name: '我的身份', icon: KeyRound },
   ];
-  const [view, setView] = useState(admin && profileMessage === undefined ? '队员账号' : '我的身份');
+  const [view, setView] = useState(admin && profileMessage === undefined ? '成员账号' : '我的身份');
   const [target, setTarget] = useState('');
   const [action, setAction] = useState<Action>();
   const [message, setMessage] = useState(profileMessage ?? '');
@@ -995,7 +1022,9 @@ function Desk({
     setTarget(id);
     setMessage('');
   }
-  const tools: Tools = { me, open: setAction, revision, audit: (id) => show('审计记录', id) };
+  const methods = useApi<{ demo: boolean; providers: Provider[] }>(admin ? '/auth/providers' : null);
+  const canInvite = !!methods.value && !methods.value.demo && methods.value.providers.length > 0;
+  const tools: Tools = { canInvite, me, open: setAction, revision, audit: (id) => show('审计记录', id) };
   function close(result?: string) {
     setAction(undefined);
     if (!result) return;
@@ -1032,14 +1061,23 @@ function Desk({
               )}
             </Read>
           )}
-          {admin && (
+          {admin && canInvite && (
             <button className="acct-primary" onClick={() => setAction(join())}>
               <UserPlus size={20} />
-              邀请队员
+              邀请成员
             </button>
           )}
         </div>
       </div>
+      {admin && !canInvite && methods.value && (
+        <p className="acct-note">
+          {methods.value.demo
+            ? '本机演示只提供临时账号。配置第三方登录后可邀请成员和恢复身份。'
+            : '工作区邀请和身份恢复需要先配置第三方登录。'}
+          {workspace && <a href="/manage">前往网站管理，邀请本地账号</a>}
+        </p>
+      )}
+      {admin && methods.error && <p role="alert">无法读取登录方式。请重新加载页面后再邀请成员。</p>}
       {tabs.length > 1 && (
         <div className="acct-tabs" role="group" aria-label="账号管理栏目">
           {tabs.map(({ name, icon: Icon }) => (
@@ -1056,7 +1094,7 @@ function Desk({
           {message}
         </div>
       )}
-      {view === '队员账号' && <People {...tools} />}
+      {view === '成员账号' && <People {...tools} />}
       {view === '邀请与恢复' && <Invitations {...tools} />}
       {view === '审计记录' && <Audit key={target} initial={target} allowed={allowed} revision={revision} />}
       {view === '我的身份' && <Profile {...tools} />}

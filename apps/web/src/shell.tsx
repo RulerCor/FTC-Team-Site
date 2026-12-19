@@ -20,9 +20,12 @@ import {
   type Site,
   type Menu,
   type Account,
+  type LoginMethods,
   type Link,
   type RequestError,
 } from './api';
+import { invitationHint, invitationPath, mayBeWebsitePrefix, parseInvitation } from './invitations';
+import { InvitationField } from './InvitationField';
 export function Notice({ error }: { error?: RequestError }) {
   return (
     <section className="wrap notice" role="status">
@@ -90,15 +93,16 @@ export function Links({ links }: { links: Menu[] }) {
   ));
 }
 export function Brand({ site }: { site: Site }) {
+  const label = site.site?.teamNumber || site.site?.title || (workspace ? 'Workspace' : 'Home');
   return (
     <a
       className="brand"
-      data-long={(site.site?.teamNumber?.length || 0) > 5 || undefined}
+      data-long={label.length > 5 || undefined}
       aria-label={workspace ? '工作区首页' : '返回首页'}
       href={web('/')}
     >
       <img src={site.site?.logo?.url || web('/orbit.svg')} alt="" />
-      <span>{site.site?.teamNumber || '0000'}</span>
+      <span>{label}</span>
     </a>
   );
 }
@@ -143,13 +147,22 @@ export function Modal({ title, close, children }: { title: string; close: () => 
   );
 }
 export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
-  const { value, error } = useApi<{ demo: boolean; providers: { label: string; id: string }[] }>(
-    '/auth/providers',
-  );
+  const { value, error } = useApi<LoginMethods>('/auth/providers');
   const [msg, set] = useState(''),
     [busy, wait] = useState(false),
+    [accepting, accept] = useState(false),
     [invite, code] = useState('');
+  const invitation = parseInvitation(invite);
+  const usingInvite = !user && accepting;
+  const toWebsite = usingInvite && invitation.kind === 'website';
+  const blocked = usingInvite && invitation.kind !== 'workspace';
+  const summary = toWebsite
+    ? '网站邀请'
+    : invitation.kind === 'workspace' && !mayBeWebsitePrefix(invite)
+      ? '工作区邀请'
+      : '';
   async function act(kind: string, id?: string) {
+    if (busy || (kind === 'login' && blocked)) return;
     wait(true);
     set('');
     try {
@@ -162,7 +175,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
       } else {
         const r = await api<{ url: string }>(`/auth/${id}/start`, {
           bind: !!user,
-          invitation: invite.trim() || undefined,
+          invitation: usingInvite ? invitation.code : undefined,
         });
         location.assign(r.url);
       }
@@ -188,7 +201,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
           )}
           {site.features.members && user.roles.includes('archivist') && (
             <a className="btn ink" href={web('/archive')}>
-              内部队员档案 <ArrowRight />
+              成员档案 <ArrowRight />
             </a>
           )}
           <a className="btn ink" href={web('/accounts')}>
@@ -196,7 +209,7 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
           </a>
           {site.features.resources && (
             <a className="btn outline" href={web('/resources?team=1')}>
-              队内资料
+              内部资料
             </a>
           )}
         </>
@@ -211,8 +224,8 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
         <>
           {!user && (
             <>
-              <p>本机演示使用临时账号，重启后清空。请勿录入真实队员资料。</p>
-              {Object.entries({ owner: '管理者', editor: '编辑', member: '队员', archivist: '档案员' }).map(
+              <p>本机演示使用临时账号，重启后清空。请勿录入真实成员资料。</p>
+              {Object.entries({ owner: '管理者', editor: '编辑', member: '成员', archivist: '档案员' }).map(
                 ([key, name]) => (
                   <button className="btn ink" disabled={busy} key={key} onClick={() => act('demo', key)}>
                     {name}演示 <ArrowRight />
@@ -228,23 +241,50 @@ export function AccountPanel({ user, site }: { user?: Account; site: Site }) {
             <details
               className="provider-invite"
               onToggle={(e) => {
+                accept(e.currentTarget.open);
+                set('');
                 if (!e.currentTarget.open) code('');
               }}
             >
               <summary>使用工作区邀请码</summary>
-              <label>
-                工作区邀请码
-                <input value={invite} onChange={(e) => code(e.target.value)} />
-              </label>
-              {workspace && <a href="/manage#invite=">持有网站邀请链接？去网站注册 →</a>}
+              <InvitationField
+                summary={summary}
+                busy={busy}
+                value={invite}
+                edit={(value) => {
+                  code(value);
+                  set('');
+                }}
+              />
+              <div role="status">
+                {toWebsite ? (
+                  workspace ? (
+                    <a href={invitationPath(invitation.code)}>继续注册网站账号 →</a>
+                  ) : (
+                    '这是网站邀请，请在发出邀请的官网注册。'
+                  )
+                ) : invitation.kind === 'workspace' ? (
+                  <p>{!summary && '网站邀请码请继续输入至 64 位。'}工作区邀请需本人授权，再由管理员复核。</p>
+                ) : invitation.kind === 'incomplete' ? (
+                  <p>{invitationHint}</p>
+                ) : (
+                  workspace && <a href={invitationPath('')}>使用网站邀请注册 →</a>
+                )}
+              </div>
             </details>
           )}
-          {value.providers.map((p) => (
-            <button key={p.id} className="btn ink" disabled={busy} onClick={() => act('login', p.id)}>
-              {user ? '绑定' : '使用'} {p.label}
-              {!user && ' 登录'}
-            </button>
-          ))}
+          {!toWebsite &&
+            value.providers.map((p) => (
+              <button
+                key={p.id}
+                className="btn ink"
+                disabled={busy || blocked}
+                onClick={() => act('login', p.id)}
+              >
+                {user ? '绑定' : '使用'} {p.label}
+                {!user && (usingInvite ? ' 继续' : ' 登录')}
+              </button>
+            ))}
           {!workspace && !user && !value.providers.length && <p>尚未配置登录服务。</p>}
         </>
       )}
@@ -263,7 +303,7 @@ export function SearchBox() {
       <input
         type="search"
         name="q"
-        placeholder="搜索文章、队员、赛季与资料"
+        placeholder="输入关键词搜索站内内容"
         aria-label="关键词"
         defaultValue={query.get('q') || ''}
         required
@@ -317,11 +357,11 @@ export function Header({ site, user, home }: { site: Site; user?: Account; home:
             </button>
             <button
               className="account"
-              aria-label={user ? '我的账号' : '队员登录'}
-              onClick={() => open(user ? '我的账号' : '队员登录')}
+              aria-label={user ? '我的账号' : '成员登录'}
+              onClick={() => open(user ? '我的账号' : '成员登录')}
             >
               <UserRound size={19} />
-              <span>{user ? '我的账号' : '队员登录'}</span>
+              <span>{user ? '我的账号' : '成员登录'}</span>
             </button>
             <button className="icon hamburger" aria-label="导航" onClick={() => open('导航')}>
               <MenuIcon />

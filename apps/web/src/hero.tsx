@@ -4,10 +4,10 @@ import { type Block, type Site } from './api';
 import { Target } from './shell';
 import { OrbitMotion } from './orbitMotion';
 
-type Intro = { block: Block; site: Site; city?: string; dispatch?: ReactNode };
+type Intro = { block: Block; site: Site; city?: string; prefix?: string; dispatch?: ReactNode };
 
 // The line box and the buttons below it stay put while the webfont loads.
-// Fit an unusually wide team word at its natural aspect ratio, including fallback fonts.
+// Fit a wide site name at its natural aspect ratio, including fallback fonts.
 function NameLine({ word }: { word: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -39,7 +39,7 @@ function NameLine({ word }: { word: string }) {
   );
 }
 
-export function Hero({ block, site, city, dispatch }: Intro) {
+export function Hero({ block, site, city, prefix, dispatch }: Intro) {
   const heading = block.heading?.trim() ?? '';
   // Allow two short Latin words to share a baseline with the disc. Long editor titles wrap normally.
   const pair = /^([a-z]{1,11})\s+([a-z]{1,11})$/i.exec(heading);
@@ -64,10 +64,20 @@ export function Hero({ block, site, city, dispatch }: Intro) {
         <div className="shade" aria-hidden />
         <div className="wrap cockpit">
           <div className="intro">
-            <div className="identity">
-              <span>FTC TEAM {site.site?.teamNumber && <b>#{site.site.teamNumber}</b>}</span>
-              {city && <span>{city}</span>}
-            </div>
+            {(prefix || city || site.site?.teamNumber) && (
+              <div className="identity">
+                <span>
+                  {prefix}
+                  {site.site?.teamNumber && (
+                    <b>
+                      {prefix ? ' #' : ''}
+                      {site.site.teamNumber}
+                    </b>
+                  )}
+                </span>
+                {city && <span>{city}</span>}
+              </div>
+            )}
             <h1 className={pair ? 'cosmic' : extended ? 'long-title' : undefined}>
               {pair ? (
                 <>
@@ -84,19 +94,7 @@ export function Hero({ block, site, city, dispatch }: Intro) {
                 heading
               )}
             </h1>
-            {block.body && (
-              <p>
-                {block.body.split(/(FIRST 科技挑战赛)/g).map((text, i) =>
-                  i % 2 ? (
-                    <span key={i} className="competition">
-                      {text}
-                    </span>
-                  ) : (
-                    text
-                  ),
-                )}
-              </p>
-            )}
+            {block.body && <p>{block.body}</p>}
             <div className="row actions">
               {block.buttons?.map((l, i) => (
                 <Target key={i} link={l} className={'btn ' + (i ? 'glass' : 'signal')}>

@@ -222,7 +222,7 @@ export async function importFrom(db: Database, dir: string, disaster?: Disaster)
         if (table === 'revisions') row.payload = draft.parse(row.payload);
         if (disaster) continue;
         if (table === 'documents') {
-          if (row.kind === 'profile') throw new Error('不能从普通内容包导入内部队员档案');
+          if (row.kind === 'profile') throw new Error('不能从普通内容包导入成员档案');
           row.updated_by = null;
           row.person_id = null;
           row.online = false;

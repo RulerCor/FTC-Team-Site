@@ -62,14 +62,15 @@ export async function settings(demo = false): Promise<Settings> {
     .max(65535)
     .parse(demo ? env.DEMO_PORT || 8347 : env.PORT || 8347);
   const mode = demo ? 'demo' : prod ? 'production' : 'development';
-  const flag = (name: string) => {
+  const flag = (name: string, fallback = true) => {
     const value = env[name];
-    if (value !== undefined && value !== 'true' && value !== 'false')
-      throw new Error(`${name} 只能为 true 或 false`);
-    return value !== 'false';
+    if (value === undefined) return fallback;
+    if (value !== 'true' && value !== 'false') throw new Error(`${name} 只能为 true 或 false`);
+    return value === 'true';
   };
   const features = {
-    seasons: flag('ENABLE_SEASONS'),
+    // Existing persistent installations keep their collections unless explicitly disabled.
+    seasons: flag('ENABLE_SEASONS', !demo),
     members: flag('ENABLE_MEMBERS'),
     resources: flag('ENABLE_RESOURCES'),
   };

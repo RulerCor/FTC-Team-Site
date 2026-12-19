@@ -2,15 +2,7 @@ import type { Catalog } from '../catalog/snapshot.js';
 import { usable } from '../catalog/snapshot.js';
 import type { Tx } from '../core/db.js';
 import { digest, type Context } from '../core/shared.js';
-import {
-  acceptsPosts,
-  enabled,
-  enabledContent,
-  pathFor,
-  references,
-  type Draft,
-  type Link,
-} from './model.js';
+import { acceptsPosts, enabledContent, pathFor, references, type Draft, type Link } from './model.js';
 
 export interface Issue {
   field: string;
@@ -31,6 +23,21 @@ export async function publicationIssues(tx: Tx, ctx: Context, c: Catalog, id: st
       )?.data
     : undefined;
   const previousRefs = previous && references(previous);
+  const { refs, assets } = references(d);
+  const missing = refs.filter(
+    (ref) => !c.entries.has(ref.id) && previousRefs?.refs.some((old) => old.id === ref.id),
+  );
+  const disabled = new Map<string, Draft['kind']>();
+  if (missing.length) {
+    const targets = await tx.query<{ id: string; kind: Draft['kind']; slot: string | null }>(
+      `SELECT d.id,d.kind,r.payload->>'slot' slot FROM documents d
+        JOIN revisions r ON r.doc_id=d.id AND r.rev=d.released
+        WHERE d.id=ANY($1::uuid[]) AND d.online AND NOT d.locked`,
+      [missing.map((ref) => ref.id)],
+    );
+    for (const target of targets)
+      if (!enabledContent(target, ctx.config)) disabled.set(target.id, target.kind);
+  }
   if (!enabledContent(d, ctx.config)) problem('kind', '模块未启用');
   if (!d.title) problem('title', '请填写标题或展示名');
   if (c.control.frozen) problem('site', '全站已暂停发布');
@@ -69,7 +76,12 @@ export async function publicationIssues(tx: Tx, ctx: Context, c: Catalog, id: st
     if (!d.categoryId) problem('categoryId', '请选择文章分类');
     if (d.targetPageId) {
       const page = c.entries.get(d.targetPageId);
-      if (!page || !acceptsPosts(page.data)) problem('targetPageId', '目标页未公开或没有接收文章的列表');
+      const retained =
+        previous?.kind === 'post' &&
+        previous.targetPageId === d.targetPageId &&
+        disabled.get(d.targetPageId) === 'page';
+      if (!retained && (!page || !acceptsPosts(page.data)))
+        problem('targetPageId', '目标页未公开或没有接收文章的列表');
     }
   }
   if (d.kind === 'resource') {
@@ -107,7 +119,7 @@ export async function publicationIssues(tx: Tx, ctx: Context, c: Catalog, id: st
       (d.slot === 'members' || d.slot === 'resources') &&
       !visible.some((b) => b.type === d.slot)
     )
-      problem('blocks', '集合页面需要相应的队员或资料列表区块');
+      problem('blocks', '集合页面需要相应的成员或资料列表区块');
     if (!visible.length && !(d.kind === 'season' && (d.robots.length || d.events.length)))
       problem('blocks', '至少需要一个可见内容区块');
     if (new Set(d.blocks.map((b) => b.id)).size !== d.blocks.length) problem('blocks', '区块编号不能重复');
@@ -150,13 +162,10 @@ export async function publicationIssues(tx: Tx, ctx: Context, c: Catalog, id: st
         problem(f, '对应模块未启用');
     });
   }
-  const { refs, assets } = references(d);
   for (const use of refs) {
     const r = c.entries.get(use.id);
-    if (!r && previousRefs?.refs.some((old) => old.id === use.id)) {
-      const prior = await tx.one<{ kind: Draft['kind'] }>('SELECT kind FROM documents WHERE id=$1', [use.id]);
-      if (prior && use.allowed.includes(prior.kind) && !enabled(prior.kind, ctx.config)) continue;
-    }
+    const prior = disabled.get(use.id);
+    if (prior && use.allowed.includes(prior)) continue;
     if (use.id === id || !r || !use.allowed.includes(r.data.kind))
       problem(use.path, '关联对象不存在、已撤回、范围不符或类型错误');
   }

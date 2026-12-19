@@ -161,8 +161,8 @@ export function publicRoutes(api: Api, ctx: Context) {
       '/members',
       {
         schema: {
-          tags: ['队员展示'],
-          summary: '仅限已发布且在授权期内的队员公开简介',
+          tags: ['成员展示'],
+          summary: '仅限已发布且在授权期内的成员公开简介',
           querystring: z.strictObject({
             ...qry,
             group: search,
@@ -218,7 +218,7 @@ export function publicRoutes(api: Api, ctx: Context) {
         schema: {
           tags: ['资料分享'],
           security: authDoc,
-          summary: '有效队内账号可查看的全部资料',
+          summary: '有效成员账号可查看的全部资料',
           querystring: teamFilters,
         },
       },
@@ -231,7 +231,7 @@ export function publicRoutes(api: Api, ctx: Context) {
         schema: {
           tags: ['资料分享'],
           security: authDoc,
-          summary: '队内按资料分享网址或旧址解析详情',
+          summary: '通过分享网址或旧址解析内部资料',
           querystring: z.strictObject({
             path: z
               .string()
@@ -245,7 +245,7 @@ export function publicRoutes(api: Api, ctx: Context) {
     );
     api.get(
       '/team/resources/:id',
-      { schema: { tags: ['资料分享'], security: authDoc, summary: '队内资料详情', params: idParam } },
+      { schema: { tags: ['资料分享'], security: authDoc, summary: '内部资料详情', params: idParam } },
       (req) =>
         access(ctx, req, ['member'], async (tx) => {
           const c = await catalog(tx, ctx, 'team'),

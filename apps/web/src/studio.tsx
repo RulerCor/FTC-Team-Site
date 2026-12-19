@@ -117,7 +117,7 @@ function Editor({ site, user, initial, kind }: { initial?: Doc; kind: string } &
         description: (
           <p>
             <strong>{data.title}</strong>{' '}
-            {data.visibility === 'team' ? '仅队内可见。' : '发布后，访客将能看到此次变更。'}
+            {data.visibility === 'team' ? '仅内部可见。' : '发布后，访客将能看到此次变更。'}
           </p>
         ),
         action: '确认发布',
@@ -277,18 +277,21 @@ function Editor({ site, user, initial, kind }: { initial?: Doc; kind: string } &
     </>
   );
 }
+function newDocumentKinds({ site, user }: Props) {
+  return [
+    'post',
+    'page',
+    ...(site.features.resources ? ['resource'] : []),
+    ...(site.features.seasons ? ['season'] : []),
+    ...(user.roles.includes('publisher') ? ['menu', 'site', 'category', 'action'] : []),
+  ];
+}
 function Desk({ site, user }: Props) {
   const filter = new URLSearchParams(query);
   for (const [key, value] of [...filter]) if (!value) filter.delete(key);
   const result = useApi<Page<ListItem>>(base + '?' + filter);
   const publish = user.roles.includes('publisher');
-  const kinds = [
-    'post',
-    'page',
-    ...(site.features.resources ? ['resource'] : []),
-    ...(site.features.seasons ? ['season'] : []),
-    ...(publish ? ['menu', 'site', 'category', 'action'] : []),
-  ];
+  const kinds = newDocumentKinds({ site, user });
   return (
     <>
       <h1>内容工作台</h1>
@@ -314,7 +317,7 @@ function Desk({ site, user }: Props) {
         />
         <select name="kind" aria-label="内容类型" defaultValue={query.get('kind') || ''}>
           <option value="">全部类型</option>
-          {[...kinds, ...(publish ? ['profile'] : [])].map((k) => (
+          {[...kinds, ...(publish && site.features.members ? ['profile'] : [])].map((k) => (
             <option value={k} key={k}>
               {labels[k]}
             </option>
@@ -370,7 +373,7 @@ export default function Studio(props: Props) {
           </>
         )}
         {props.site.features.members && props.user.roles.includes('archivist') && (
-          <a href={web('/archive')}>内部队员档案</a>
+          <a href={web('/archive')}>成员档案</a>
         )}
         {props.user.roles.includes('admin') && <a href={web('/accounts')}>账号管理</a>}
       </div>
@@ -379,9 +382,13 @@ export default function Studio(props: Props) {
       ) : path === '/archive' ? (
         <Archive />
       ) : query.has('media') ? (
-        <MediaLibrary publisher={props.user.roles.includes('publisher')} />
+        <MediaLibrary publisher={props.user.roles.includes('publisher')} features={props.site.features} />
       ) : id && !doc.value ? (
         <Notice error={doc.error} />
+      ) : !id && kind && !newDocumentKinds(props).includes(kind) ? (
+        <p role="alert">
+          当前站点或账号不支持创建此类内容。<a href={web('/studio')}>返回内容工作台</a>
+        </p>
       ) : doc.value || kind ? (
         <Editor {...props} initial={doc.value} kind={doc.value?.kind || kind!} />
       ) : (

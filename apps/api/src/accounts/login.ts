@@ -259,7 +259,7 @@ export function authRoutes(api: Api, ctx: Context) {
         if (destination) return reply.redirect(destination + '/auth/complete?status=' + result.status, 303);
         return { status: result.status };
       } catch (err) {
-        if (!ctx.config.portalDatabase || !(err instanceof Problem)) throw err;
+        if (!destination || !(err instanceof Problem)) throw err;
         return reply.redirect(destination + '/auth/complete?error=' + encodeURIComponent(err.code), 303);
       }
     },

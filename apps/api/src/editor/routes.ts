@@ -20,7 +20,8 @@ import {
   type Api,
   type Context,
 } from '../core/shared.js';
-import { draft, enabled, kind, acceptsPosts } from './model.js';
+import type { Tx } from '../core/db.js';
+import { draft, enabled, enabledContent, kind, slotPath, acceptsPosts } from './model.js';
 import {
   canEdit,
   canRead,
@@ -58,6 +59,23 @@ const filters = z.strictObject({
   state: z.enum(['draft', 'published', 'changed', 'locked', 'withdrawn', 'submitted', 'returned']).optional(),
 });
 export function editorRoutes(api: Api, ctx: Context) {
+  // A collection page has kind 'page'. Its fixed slot determines the module it belongs to.
+  const excluded = [
+    kind.options.filter((k) => !enabled(k, ctx.config)),
+    Object.keys(slotPath).filter((slot) => !enabledContent({ kind: 'page', slot }, ctx.config)),
+  ];
+  const projection = columns
+    .split(',')
+    .map((k) => 'd.' + k)
+    .join(',');
+  const visible = `FROM documents d JOIN revisions r ON r.doc_id=d.id AND r.rev=COALESCE(d.draft,d.released)
+    WHERE d.kind <> ALL($1::text[]) AND COALESCE(r.payload->>'slot','') <> ALL($2::text[])`;
+  async function visibleDocument(tx: Tx, id: string) {
+    return found(
+      await tx.one<Document>(`SELECT ${projection} ${visible} AND d.id=$3`, [...excluded, id]),
+      '未找到该内容',
+    );
+  }
   api.get('/editor/workspace', { schema: { ...edit, summary: '工作台入口与站点状态' } }, (req) =>
     access(ctx, req, ['editor', 'admin', 'archivist'], async (tx, a) => {
       const state = await tx.required(
@@ -65,12 +83,18 @@ export function editorRoutes(api: Api, ctx: Context) {
       );
       const counts = may(a, 'editor')
         ? await tx.query(
-            `SELECT kind, count(*)::int total,count(*) FILTER (WHERE draft IS NOT NULL)::int drafts,
-      count(*) FILTER (WHERE review='submitted')::int submitted FROM documents WHERE kind<>'profile' OR $1 GROUP BY kind`,
-            [may(a, 'publisher') || may(a, 'archivist')],
+            `SELECT d.kind, count(*)::int total,count(*) FILTER (WHERE d.draft IS NOT NULL)::int drafts,
+      count(*) FILTER (WHERE d.review='submitted')::int submitted ${visible} AND (d.kind<>'profile' OR $3) GROUP BY d.kind`,
+            [...excluded, may(a, 'publisher') || may(a, 'archivist')],
           )
         : [];
-      return { roles: a.roles, features: ctx.config.features, ...state, counts };
+      return {
+        roles: a.roles,
+        features: ctx.config.features,
+        ...state,
+        ...(!ctx.config.features.seasons && { current_season: null, season_version: 0 }),
+        counts,
+      };
     }),
   );
   api.get(
@@ -80,18 +104,13 @@ export function editorRoutes(api: Api, ctx: Context) {
       access(ctx, req, ['editor', 'admin', 'archivist'], async (tx, a) => {
         const q = req.query;
         const docs = await tx.query<Document & { title: string }>(
-          `SELECT ${columns
-            .split(',')
-            .map((k) => 'd.' + k)
-            .join(',')},r.payload->>'title' AS title
-      FROM documents d JOIN revisions r ON r.doc_id=d.id AND r.rev=COALESCE(d.draft,d.released)
-      WHERE ($1::text IS NULL OR d.kind=$1) AND ($2::text IS NULL OR r.payload->>'seasonId'=$2)
-      AND ($3::text IS NULL OR r.payload->>'categoryId'=$3) ORDER BY d.updated_at DESC,d.id`,
-          [q.kind ?? null, q.seasonId ?? null, q.categoryId ?? null],
+          `SELECT ${projection},r.payload->>'title' AS title ${visible}
+      AND ($3::text IS NULL OR d.kind=$3) AND ($4::text IS NULL OR r.payload->>'seasonId'=$4)
+      AND ($5::text IS NULL OR r.payload->>'categoryId'=$5) ORDER BY d.updated_at DESC,d.id`,
+          [...excluded, q.kind ?? null, q.seasonId ?? null, q.categoryId ?? null],
         );
         const rows = docs.filter(
           (d) =>
-            enabled(d.kind, ctx.config) &&
             (may(a, 'admin') ||
               (d.kind === 'profile' ? may(a, 'publisher') || may(a, 'archivist') : may(a, 'editor'))) &&
             (!q.q || `${d.title} ${d.path || ''}`.toLowerCase().includes(q.q.toLowerCase())) &&
@@ -109,7 +128,7 @@ export function editorRoutes(api: Api, ctx: Context) {
   );
   api.post(
     '/editor/documents',
-    { schema: { ...edit, summary: '创建独立草稿；公开队员简介从档案创建', body: draft } },
+    { schema: { ...edit, summary: '创建独立草稿；公开成员简介从档案创建', body: draft } },
     (req) => access(ctx, req, ['editor'], (tx, a) => create(tx, ctx, a, req.body)),
   );
   api.get(
@@ -117,7 +136,7 @@ export function editorRoutes(api: Api, ctx: Context) {
     { schema: { ...edit, summary: '读取工作稿与线上修订指针', params: idParam } },
     (req) =>
       access(ctx, req, ['editor', 'archivist'], async (tx, a) => {
-        const d = await document(tx, req.params.id);
+        const d = await visibleDocument(tx, req.params.id);
         canRead(a, d.kind);
         return {
           ...present(d),
@@ -144,7 +163,7 @@ export function editorRoutes(api: Api, ctx: Context) {
     },
     (req) =>
       access(ctx, req, ['editor', 'archivist'], async (tx, a) => {
-        const d = await document(tx, req.params.id);
+        const d = await visibleDocument(tx, req.params.id);
         return save(tx, ctx, a, d, req.body.data, req.body.expectedVersion);
       }),
   );
@@ -153,7 +172,7 @@ export function editorRoutes(api: Api, ctx: Context) {
     { schema: { ...edit, summary: '复制为新草稿，清除网址及发布位置', params: idParam } },
     (req) =>
       access(ctx, req, ['editor'], async (tx, a) => {
-        const doc = await document(tx, req.params.id),
+        const doc = await visibleDocument(tx, req.params.id),
           d = await latest(tx, doc);
         requireThat(
           d.kind === 'post' || d.kind === 'page' || d.kind === 'resource',
@@ -187,7 +206,12 @@ export function editorRoutes(api: Api, ctx: Context) {
       access(ctx, req, ['editor'], async (tx, a) => {
         const page = found((await catalog(tx, ctx)).entries.get(req.params.id));
         requireThat(acceptsPosts(page.data), 422, 'NO_POSTS_SLOT', '目标页面没有接收文章的列表');
-        return create(tx, ctx, a, draft.parse({ kind: 'post', targetPageId: page.id, ...req.body }));
+        return create(
+          tx,
+          ctx,
+          a,
+          draft.parse({ kind: 'post', targetPageId: page.id, blocks: [{ type: 'text' }], ...req.body }),
+        );
       }),
   );
   api.get(
@@ -195,7 +219,7 @@ export function editorRoutes(api: Api, ctx: Context) {
     { schema: { ...edit, summary: '版本时间线', params: idParam, querystring: z.strictObject(pagination) } },
     (req) =>
       access(ctx, req, ['editor', 'archivist'], async (tx, a) => {
-        canRead(a, (await document(tx, req.params.id)).kind);
+        canRead(a, (await visibleDocument(tx, req.params.id)).kind);
         const { page, limit } = req.query;
         return {
           page,
@@ -219,7 +243,7 @@ export function editorRoutes(api: Api, ctx: Context) {
     },
     (req) =>
       access(ctx, req, ['editor', 'archivist'], async (tx, a) => {
-        canRead(a, (await document(tx, req.params.id)).kind);
+        canRead(a, (await visibleDocument(tx, req.params.id)).kind);
         return revision(tx, req.params.id, req.params.rev);
       }),
   );
@@ -238,7 +262,7 @@ export function editorRoutes(api: Api, ctx: Context) {
     },
     (req) =>
       access(ctx, req, ['editor', 'archivist'], async (tx, a) => {
-        const d = await document(tx, req.params.id);
+        const d = await visibleDocument(tx, req.params.id);
         canRead(a, d.kind);
         return preparePreview(tx, ctx, d, req.query.revision, req.query.asCurrent === 'true');
       }),
@@ -276,7 +300,11 @@ export function editorRoutes(api: Api, ctx: Context) {
             return { ...past.result, replayed: true };
           }
         }
-        const d = await document(tx, id);
+        // Emergency removal must remain possible even while a module is switched off.
+        const d =
+          body.action === 'lock' || body.action === 'withdraw'
+            ? await document(tx, id)
+            : await visibleDocument(tx, id);
         expectVersion(d.version, body.expectedVersion);
         switch (body.action) {
           case 'publish':
@@ -315,37 +343,40 @@ export function editorRoutes(api: Api, ctx: Context) {
         return { ...result, replayed: false };
       }),
   );
-  api.put(
-    '/editor/current-season',
-    {
-      schema: {
-        ...edit,
-        summary: '切换本季，传 null 表示没有本季',
-        body: z.strictObject({ expectedVersion: z.number().int().nonnegative(), seasonId: uuid.nullable() }),
+  if (ctx.config.features.seasons)
+    api.put(
+      '/editor/current-season',
+      {
+        schema: {
+          ...edit,
+          summary: '切换本季，传 null 表示没有本季',
+          body: z.strictObject({
+            expectedVersion: z.number().int().nonnegative(),
+            seasonId: uuid.nullable(),
+          }),
+        },
       },
-    },
-    (req) =>
-      access(ctx, req, ['publisher'], async (tx, a) => {
-        const c = await catalog(tx, ctx);
-        const { expectedVersion, seasonId } = req.body;
-        requireThat(ctx.config.features.seasons, 404, 'MODULE_DISABLED', '赛季模块未启用');
-        expectVersion(c.control.season_version, expectedVersion);
-        requireThat(!c.control.frozen || !seasonId, 409, 'FROZEN', '已暂停发布');
-        if (seasonId)
-          requireThat(
-            c.entries.get(seasonId)?.data.kind === 'season',
-            422,
-            'BAD_SEASON',
-            '目标必须是已公开赛季',
+      (req) =>
+        access(ctx, req, ['publisher'], async (tx, a) => {
+          const c = await catalog(tx, ctx);
+          const { expectedVersion, seasonId } = req.body;
+          expectVersion(c.control.season_version, expectedVersion);
+          requireThat(!c.control.frozen || !seasonId, 409, 'FROZEN', '已暂停发布');
+          if (seasonId)
+            requireThat(
+              c.entries.get(seasonId)?.data.kind === 'season',
+              422,
+              'BAD_SEASON',
+              '目标必须是已公开赛季',
+            );
+          const next = await tx.required(
+            'UPDATE site_control SET current_season=$1,season_version=season_version+1 RETURNING current_season,season_version',
+            [seasonId],
           );
-        const next = await tx.required(
-          'UPDATE site_control SET current_season=$1,season_version=season_version+1 RETURNING current_season,season_version',
-          [seasonId],
-        );
-        await audit(tx, ctx, a.id, 'content.season_changed', seasonId ?? 'none', {
-          previous: c.control.current_season,
-        });
-        return next;
-      }),
-  );
+          await audit(tx, ctx, a.id, 'content.season_changed', seasonId ?? 'none', {
+            previous: c.control.current_season,
+          });
+          return next;
+        }),
+    );
 }

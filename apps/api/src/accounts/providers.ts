@@ -57,7 +57,7 @@ export function githubProvider(keys: NonNullable<Settings['github']>, send: type
         headers: {
           authorization: `Bearer ${access_token}`,
           accept: 'application/vnd.github+json',
-          'user-agent': 'FTC-Team-Site',
+          'user-agent': 'Modular-Website-Platform',
         },
       });
       if (!user.ok) throw new Error('无法确认 GitHub 身份');

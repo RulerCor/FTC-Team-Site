@@ -85,9 +85,8 @@ test('Website invitations work by link, refresh and manual entry, then switch to
   await fits(admin);
 
   const page = await open(320);
-  await page.route('**/api/v1/auth/providers', (route) =>
-    route.fulfill({ json: { providers: [{ id: 'github' }] } }),
-  );
+  const github = { id: 'github', label: 'GitHub' };
+  await page.route('**/api/v1/auth/providers', (route) => route.fulfill({ json: { providers: [github] } }));
   await page.goto('/manage');
   const work = page.getByRole('button', { name: /GitHub/ });
   await work.waitFor();
@@ -98,7 +97,8 @@ test('Website invitations work by link, refresh and manual entry, then switch to
   await page.waitForURL(baseURL + '/work/');
   await page.goto('/manage');
   await click(page, '使用邀请码注册');
-  const field = page.getByLabel(/网站邀请链接或/);
+  const field = page.getByLabel('邀请链接或邀请码');
+  assert.equal(await page.locator('[name=password]').count(), 0);
   await field.fill('abc');
   await page.getByText(/请补全/).waitFor();
   await field.fill(secret());
@@ -115,6 +115,7 @@ test('Website invitations work by link, refresh and manual entry, then switch to
   await click(page, '更换邀请');
   await field.fill(code.toUpperCase().match(/.{8}/g).join(' '));
   await page.getByText(/收件员 · .*到期/).waitFor();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'name');
   await page.reload();
   await page.getByText(/收件员 · .*到期/).waitFor();
   await fits(page);

@@ -170,7 +170,7 @@ export function adminRoutes(api: Api, ctx: Context) {
     {
       schema: {
         ...admin,
-        summary: '账号、任期和待复核队员',
+        summary: '账号、任期和待复核成员',
         querystring: z.strictObject({
           ...pagination,
           state: z.enum(['active', 'disabled', 'pending']).optional(),
@@ -195,7 +195,7 @@ export function adminRoutes(api: Api, ctx: Context) {
   );
   api.patch(
     '/admin/accounts/:id',
-    { schema: { ...admin, summary: '复核入队、调整任期与角色、停权', params: idParam, body: update } },
+    { schema: { ...admin, summary: '复核申请、调整任期与角色、停权', params: idParam, body: update } },
     (req) =>
       access(ctx, req, ['admin'], async (tx, a) => {
         fresh(ctx, a);

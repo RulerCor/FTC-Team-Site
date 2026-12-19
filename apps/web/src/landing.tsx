@@ -166,6 +166,7 @@ function Shell({ items, wall, workspace, sections: departments }: PublicData) {
         {!page ? (
           <>
             <Hero
+              prefix="FTC TEAM"
               site={site}
               dispatch={<Dispatch items={items} visible={visible} />}
               city={home?.extra || ''}

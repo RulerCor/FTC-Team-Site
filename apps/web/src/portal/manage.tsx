@@ -489,7 +489,7 @@ function Accounts({ desk, save, busy }: Panel & { busy: boolean }) {
           生成一次性邀请
         </button>
       </div>
-      <p>每条链接仅供一人注册，24 小时内有效。请在离开本页或生成下一条前复制并私发。</p>
+      <p>对方用用户名和密码注册。链接 24 小时内仅可使用一次，请在离开本页或生成下一条前复制并私发。</p>
       {[...desk.invites]
         .sort((a, b) => Number(b.digest === issued?.digest) - Number(a.digest === issued?.digest))
         .map((i) => (

@@ -52,7 +52,7 @@ const record = z
       .default([]),
     notes: note,
   })
-  .refine((r) => !r.joined || !r.departed || r.joined <= r.departed, '离队日不能早于入队日');
+  .refine((r) => !r.joined || !r.departed || r.joined <= r.departed, '离开日期不能早于加入日期');
 export type MemberRecord = z.infer<typeof record>;
 interface Person {
   id: string;
@@ -62,7 +62,7 @@ interface Person {
   version: number;
   updated_at: Date;
 }
-const staff = { tags: ['内部队员档案'], security: authDoc };
+const staff = { tags: ['成员档案'], security: authDoc };
 async function person(tx: Tx, id: string) {
   return found(await tx.one<Person>('SELECT * FROM people WHERE id=$1', [id]), '未找到档案');
 }
@@ -93,7 +93,7 @@ export function archiveRoutes(api: Api, ctx: Context) {
     {
       schema: {
         ...staff,
-        summary: '按姓名、编号、组别、在队状态或赛季检索',
+        summary: '按姓名、编号、组别、成员状态或赛季检索',
         querystring: z.strictObject({
           ...pagination,
           q: search,
@@ -175,7 +175,7 @@ export function archiveRoutes(api: Api, ctx: Context) {
           codes.add(row.code);
           await validate(tx, row);
         }
-        requireThat(!conflicts.length, 409, 'DUPLICATE_MEMBER', '重复的队内编号，未导入任何记录', {
+        requireThat(!conflicts.length, 409, 'DUPLICATE_MEMBER', '重复的内部编号，未导入任何记录', {
           codes: conflicts,
         });
         if (!req.body.dryRun) for (const row of req.body.records) await add(tx, ctx, a, row);
@@ -328,7 +328,7 @@ export function archiveRoutes(api: Api, ctx: Context) {
     {
       schema: {
         ...staff,
-        summary: '核准指定草稿的公开范围或撤销该队员全部公开授权',
+        summary: '核准指定草稿的公开范围或撤销该成员全部公开授权',
         params: idParam,
         body: z.discriminatedUnion('action', [
           z.strictObject({ action: z.literal('grant'), revision: version, evidence: short, expiresAt: iso }),

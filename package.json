@@ -1,5 +1,5 @@
 {
-  "name": "ftc8347-site",
+  "name": "modular-website-platform",
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -7,23 +7,23 @@
   },
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
-    "start": "pnpm --filter @ftc/api start",
+    "start": "pnpm --filter @website/api start",
     "build": "pnpm -r run build",
     "check": "pnpm -r run check",
     "verify": "pnpm format:check && pnpm check && pnpm build && pnpm test",
     "format:check": "prettier --check \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json \"apps/web/src/**/*.{ts,tsx,css}\" \"apps/web/*.{json,ts,html}\" \"apps/web/test/*.mjs\" \"apps/portal/*.{mjs,json}\"",
-    "test": "pnpm --filter @ftc/api test",
-    "openapi": "pnpm --filter @ftc/api openapi",
-    "ops": "pnpm --filter @ftc/api ops",
+    "test": "pnpm --filter @website/api test",
+    "openapi": "pnpm --filter @website/api openapi",
+    "ops": "pnpm --filter @website/api ops",
     "format": "prettier --write \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/api/*.json\" package.json \"apps/web/src/**/*.{ts,tsx,css}\" \"apps/web/*.{json,ts,html}\" \"apps/web/test/*.mjs\" \"apps/portal/*.{mjs,json}\"",
-    "dev:api": "pnpm --filter @ftc/api dev",
-    "test:web": "pnpm build && pnpm --filter @ftc/web smoke",
-    "build:landing": "pnpm --filter @ftc/web exec vite build --mode landing",
+    "dev:api": "pnpm --filter @website/api dev",
+    "test:web": "pnpm build && pnpm --filter @website/web smoke",
+    "build:landing": "pnpm --filter @website/web exec vite build --mode landing",
     "portal": "pnpm build:landing && node apps/portal/server.mjs",
-    "test:portal": "node --test apps/portal/test.mjs apps/portal/accounts.test.mjs apps/portal/sections.test.mjs && pnpm build:landing && pnpm --filter @ftc/web exec node --test --test-concurrency=1 test/drive.mjs test/portal.mjs test/accounts.mjs",
+    "test:portal": "node --test apps/portal/test.mjs apps/portal/accounts.test.mjs apps/portal/sections.test.mjs && pnpm build:landing && pnpm --filter @website/web exec node --test --test-concurrency=1 test/drive.mjs test/portal.mjs test/accounts.mjs",
     "portal:setup": "node apps/portal/setup.mjs",
-    "build:workspace": "pnpm --filter @ftc/api build && pnpm --filter @ftc/web exec vite build --mode workspace",
-    "test:workspace": "pnpm build:workspace && node --test apps/portal/workspace.test.mjs"
+    "build:workspace": "pnpm --filter @website/api build && pnpm --filter @website/web exec vite build --mode workspace",
+    "test:workspace": "pnpm build:workspace && node --test apps/portal/workspace.test.mjs && pnpm build:landing && pnpm --filter @website/web exec node --test test/invitations.mjs"
   },
   "devDependencies": {
     "prettier": "^3.10.3"

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="420" viewBox="0 0 1080 420" role="img" aria-labelledby="title desc">
+  <title id="title">Modular Website Platform · 系统架构</title>
+  <desc id="desc">The public site, publishing workspace and custom clients use the same HTTP API. The service uses PostgreSQL in production or PGlite for the demo. 访客页面、工作台和自定义客户端通过同一套接口访问内容。生产使用 PostgreSQL，演示使用 PGlite。</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #f9fafb; }
+    .title { font-size: 25px; font-weight: 650; }
+    .small { font-size: 20px; fill: #ccd2dc; }
+    .code { font-family: ui-monospace, Consolas, monospace; font-size: 21px; fill: #ff8379; }
+    .tile { fill: #1e232c; stroke: #444b57; stroke-width: 1.4; }
+    .icon { fill: none; stroke: #ff7568; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+    .feed { fill: none; stroke: #ff7568; stroke-width: 2.5; }
+  </style>
+  <rect width="1080" height="420" fill="#101319" rx="14"/>
+  <g class="feed">
+    <path d="M194 116v21h692v-21M540 116v37M540 299v34"/>
+    <path d="m533 147 7 7 7-7m-14 179 7 7 7-7"/>
+  </g>
+  <rect class="tile" x="29" y="26" width="330" height="90" rx="8"/>
+  <rect class="tile" x="375" y="26" width="330" height="90" rx="8"/>
+  <rect class="tile" x="721" y="26" width="330" height="90" rx="8"/>
+  <g class="icon">
+    <rect x="54" y="53" width="42" height="35" rx="4"/>
+    <path d="M54 63h42M61 58h1m5 0h1m5 0h1M68 63v25"/>
+    <path d="M425 54h-18a5 5 0 0 0-5 5v25a5 5 0 0 0 5 5h26a5 5 0 0 0 5-5v-9M414 78l3-10 20-20 8 8-20 20zM431 54l8 8"/>
+    <path d="M758 59l-12 12 12 12m21-24 12 12-12 12m-6-31-10 38"/>
+  </g>
+  <g class="title">
+    <text x="118" y="64">访客页面</text><text x="465" y="64">可视化工作台</text><text x="812" y="64">自定义客户端</text>
+  </g>
+  <g class="small">
+    <text x="118" y="94">React website</text><text x="465" y="94">Visual editor</text><text x="812" y="94">Your own client</text>
+  </g>
+  <rect x="29" y="161" width="1022" height="138" rx="8" fill="#1e232c" stroke="#f1675b" stroke-width="2"/>
+  <path d="M30 220h1020M369 236v48m342-48v48" stroke="#49515f"/>
+  <g class="title">
+    <text x="58" y="199">独立后端 · Standalone API</text>
+    <text x="198" y="252" text-anchor="middle">账号与权限</text>
+    <text x="540" y="252" text-anchor="middle">页面、文章与审核</text>
+    <text x="881" y="252" text-anchor="middle">成员与资料</text>
+  </g>
+  <text x="1018" y="199" text-anchor="end" class="code">Fastify   /api/v1   OpenAPI 3.1</text>
+  <g class="small" text-anchor="middle">
+    <text x="198" y="280">Identity &amp; roles</text>
+    <text x="540" y="280">Content &amp; approvals</text>
+    <text x="881" y="280">Members &amp; files</text>
+  </g>
+  <rect class="tile" x="29" y="341" width="1022" height="56" rx="8"/>
+  <g class="icon" transform="translate(68 356)">
+    <ellipse cx="14" cy="3" rx="14" ry="5"/>
+    <path d="M0 3v20c0 7 28 7 28 0V3M0 13c0 7 28 7 28 0"/>
+  </g>
+  <text class="title" x="119" y="377">PostgreSQL</text>
+  <text class="small" x="286" y="377">生产 · Production</text>
+  <path d="m546 352-13 34" stroke="#59616f" stroke-width="2"/>
+  <text class="title" x="607" y="377">PGlite</text>
+  <text class="small" x="708" y="377">本机演示 · Local demo</text>
+</svg>

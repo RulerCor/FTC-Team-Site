@@ -21,7 +21,7 @@ function recipes(ctx: Context) {
     template: 'event',
     blocks: [section('hero', '活动介绍'), { type: 'posts', mode: 'assigned', heading: '活动动态' }],
   });
-  add('collection', '聚合页面', '默认显示最新文章，可改为指定分类或赛季。', {
+  add('collection', '聚合页面', '默认显示最新文章，可按需调整列表范围。', {
     kind: 'page',
     template: 'collection',
     blocks: [section('posts', '最新文章')],
@@ -36,7 +36,7 @@ function recipes(ctx: Context) {
       blocks: [section('text', '本季回顾'), section('posts', '本季动态')],
     });
   if (features.resources)
-    add('resource', '分享资料', '默认仅限队内。选择获准文件或 HTTPS 外链，填写版本、许可和来源。', {
+    add('resource', '分享资料', '默认仅限内部。选择获准文件或 HTTPS 外链，填写版本、许可和来源。', {
       kind: 'resource',
     });
   if (features.resources)
@@ -48,12 +48,12 @@ function recipes(ctx: Context) {
       blocks: [section('resources', '资料库')],
     });
   if (features.members)
-    add('directory', '队员展示页', '可编辑 /members 的导语和列表，不读取内部档案字段。', {
+    add('directory', '成员展示页', '可编辑 /members 的导语和列表，不读取内部档案字段。', {
       kind: 'page',
       slot: 'members',
       template: 'collection',
-      title: '队员',
-      blocks: [section('members', '队员简介')],
+      title: '成员',
+      blocks: [section('members', '成员简介')],
     });
   return items;
 }
@@ -153,7 +153,7 @@ export function deskRoutes(api: Api, ctx: Context) {
     {
       schema: {
         ...edit,
-        summary: '待核、许可到期和失效引用清单；档案员只见队员授权项',
+        summary: '待核、许可到期和失效引用清单；档案员只见成员授权项',
         querystring: z.strictObject({
           ...pagination,
           days: z.coerce.number().int().min(0).max(365).default(30),

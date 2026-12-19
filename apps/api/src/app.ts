@@ -71,7 +71,7 @@ export async function buildApp(
       openapi: {
         openapi: '3.1.0',
         info: {
-          title: 'FTC Team Site API',
+          title: 'Modular Website Platform API',
           version: '1.0.0',
           description:
             '原子发布，版本化稿件，成员档案及资料分享。管理写入使用站点会话，非浏览器调用加 X-Site-Request: 1。',

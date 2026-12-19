@@ -307,7 +307,7 @@ export function enabled(kind: Kind, config: Settings) {
   if (kind === 'resource') return config.features.resources;
   return true;
 }
-export function enabledContent(data: Draft, config: Settings) {
+export function enabledContent(data: { kind: Kind; slot?: string | null }, config: Settings) {
   if (data.kind === 'page' && (data.slot === 'members' || data.slot === 'resources'))
     return config.features[data.slot];
   return enabled(data.kind, config);
